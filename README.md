@@ -1,17 +1,26 @@
---------------------------------------
-Run the command below before starting
-npm install 
---------------------------------------
+## Before Starting
 
---------------------------------------
-run on android studio emulator
+Run the command below before starting:
+
+```bash
+npm install
+```
+
+<br>
+
+## Run on Android Studio Emulator
+
+```bash
 npx expo start
---------------------------------------
+```
 
---------------------------------------
-run on phyiscal device (unrestricted to connect to same wifi)
-install ngrok, start the project.
+<br>
 
+## Run on Physical Device (Unrestricted Wi-Fi)
+
+Install ngrok, then start the project with tunnel mode:
+
+```bash
 npm install --save-dev @expo/ngrok@^4.1.0
 npx expo start --tunnel
---------------------------------------
+```
