@@ -1,34 +1,82 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ScrollView,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Heading } from '@/components/ui/heading';
-import { RECIPES_DATA } from '@/data/mockRecipes';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { createTable, getAllRecipes, getAllTags } from '@/app/db/recipes';
 
 export default function DataScreen() {
-  const total = RECIPES_DATA.length;
-  const pending = RECIPES_DATA.filter((r) => r.status === 'pending').length;
-  const tried = RECIPES_DATA.filter((r) => r.status === 'tried').length;
+  const router = useRouter();
+  const [stats, setStats] = useState({
+    total: 0,
+    pending: 0,
+    tried: 0,
+    tags: 0,
+    withNotes: 0,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      createTable();
+      const recipes = getAllRecipes();
+      const tags = getAllTags();
+
+      setStats({
+        total: recipes.length,
+        pending: recipes.filter((r) => r.status === 'pending').length,
+        tried: recipes.filter((r) => r.status === 'tried').length,
+        tags: tags.length,
+        withNotes: recipes.filter((r) => r.notes && r.notes.trim() !== '').length,
+      });
+    }, [])
+  );
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <Heading size="xl" style={styles.headerTitle}>
-        關於與資料
-      </Heading>
-
-      <View style={styles.card}>
-        <Text style={styles.appTitle}>美食烹飪食譜記錄本</Text>
-        <Text style={styles.desc}>
-          集中記錄食材、烹飪步驟、標籤與個人心得，方便整理待嘗試與已嘗試的菜式。
-        </Text>
+      <View style={styles.header}>
+        <Text style={styles.pageTitle}>關於</Text>
+        <Pressable onPress={() => router.back()}>
+          <Text style={styles.backText}>返回</Text>
+        </Pressable>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>目前資料狀態</Text>
-        <Text style={styles.row}>全部食譜：{total} 道</Text>
-        <Text style={styles.row}>待嘗試：{pending} 道</Text>
-        <Text style={styles.row}>已嘗試：{tried} 道</Text>
-        <Text style={styles.note}>儲存方式：SQLite 本地資料庫（目前為假資料測試階段）</Text>
-      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <Text style={styles.appTitle}>美食烹飪食譜記錄本</Text>
+          <Text style={styles.subtitle}>
+            使用本機 SQLite（db.recipeDb）離線儲存食譜與標籤。
+          </Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>目前資料統計</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>全部食譜</Text>
+            <Text style={styles.value}>{stats.total} 道</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>待嘗試</Text>
+            <Text style={styles.value}>{stats.pending} 道</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>已嘗試</Text>
+            <Text style={styles.value}>{stats.tried} 道</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>含備註食譜</Text>
+            <Text style={styles.value}>{stats.withNotes} 道</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>標籤數量</Text>
+            <Text style={styles.value}>{stats.tags} 個</Text>
+          </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -37,43 +85,64 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#F5EFE6',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    gap: 14,
   },
-  headerTitle: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: '700',
     color: '#3D3226',
-    marginBottom: 4,
+  },
+  backText: {
+    fontSize: 15,
+    color: '#6E7F5B',
+    fontWeight: '600',
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    gap: 12,
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 18,
-    gap: 8,
+    borderRadius: 14,
+    padding: 16,
+    gap: 10,
   },
   appTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: '#3D3226',
   },
+  subtitle: {
+    fontSize: 14,
+    color: '#6E5F50',
+    lineHeight: 20,
+  },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#3D3226',
-    marginBottom: 2,
-  },
-  desc: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#6E6256',
+    marginBottom: 4,
   },
   row: {
-    fontSize: 15,
-    color: '#4A4036',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
   },
-  note: {
-    fontSize: 13,
-    color: '#8E8377',
-    marginTop: 4,
+  label: {
+    fontSize: 14,
+    color: '#5C4F40',
+  },
+  value: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3D3226',
   },
 });

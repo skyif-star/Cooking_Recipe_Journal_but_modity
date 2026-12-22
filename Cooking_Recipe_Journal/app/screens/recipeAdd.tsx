@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -9,10 +9,13 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { RECIPES_DATA, type Recipe } from '@/data/mockRecipes';
-
-const ALL_TAGS = ['中餐', '甜品', '煲湯', '麵飯'];
+import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  addRecipe,
+  addTag,
+  createTable,
+  getAllTags,
+} from '@/app/db/recipes';
 
 export default function RecipeAdd() {
   const router = useRouter();
@@ -25,10 +28,49 @@ export default function RecipeAdd() {
   const [status, setStatus] = useState<'pending' | 'tried'>('pending');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
+  const [allTags, setAllTags] = useState<string[]>([]);
+  const [tagSearch, setTagSearch] = useState('');
+
+  const MAX_VISIBLE_TAGS = 5;
+
+  const trimmedTagSearch = tagSearch.trim();
+  const filteredTags = allTags.filter((tag) =>
+  tag.toLowerCase().includes(trimmedTagSearch.toLowerCase())
+  );
+  const visibleTags = filteredTags.slice(0, MAX_VISIBLE_TAGS);
+  const hiddenCount = filteredTags.length - visibleTags.length;
+
+
+
+  useFocusEffect(
+    useCallback(() => {
+      createTable();
+      setAllTags(getAllTags());
+    }, [])
+  );
+
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
+  };
+
+  const canCreateTag =
+    trimmedTagSearch.length > 0 && !allTags.includes(trimmedTagSearch);
+
+  const handleQuickAddTag = () => {
+    try {
+      addTag(trimmedTagSearch);
+      const nextTags = getAllTags();
+      setAllTags(nextTags);
+      setSelectedTags((prev) =>
+        prev.includes(trimmedTagSearch) ? prev : [...prev, trimmedTagSearch]
+      );
+      setTagSearch('');
+    } catch (e) {
+      console.error('addTag error:', e);
+      Alert.alert('新增標籤失敗', String(e));
+    }
   };
 
   const handleSave = () => {
@@ -37,26 +79,36 @@ export default function RecipeAdd() {
       return;
     }
 
-    const now = new Date().toISOString();
-    const minutes = parseInt(cookTime.replace(/\D/g, ''), 10) || 0;
+    try {
+      createTable(); // 保險：確保從哪個入口進來資料表都已建立
 
-    const newRecipe: Recipe = {
-      id: Date.now(),
-      title: title.trim(),
-      image_path: null,
-      cook_time_min: minutes,
-      status,
-      notes: notes.trim(),
-      created_at: now,
-      updated_at: now,
-      tags: selectedTags,
-    };
+      const minutes = parseInt(cookTime.replace(/\D/g, ''), 10) || 0;
+      const combinedNotes = [
+        `【食材】\n${ingredients.trim()}`,
+        `【烹調步驟】\n${steps.trim()}`,
+        notes.trim() ? `【個人備註】\n${notes.trim()}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
 
-    RECIPES_DATA.push(newRecipe);
+      const result = addRecipe({
+        title: title.trim(),
+        image_path: null,
+        cook_time_min: minutes,
+        status,
+        notes: combinedNotes,
+        tags: selectedTags,
+      });
 
-    Alert.alert('已儲存', `已新增「${newRecipe.title}」`, [
-      { text: '確定', onPress: () => router.back() },
-    ]);
+      console.log('addRecipe result:', result);
+
+      Alert.alert('已儲存', `已將「${title.trim()}」存入 SQLite！`, [
+        { text: '確定', onPress: () => router.back() },
+      ]);
+    } catch (e) {
+      console.error('addRecipe error:', e);
+      Alert.alert('儲存失敗', String(e));
+    }
   };
 
   return (
@@ -68,7 +120,6 @@ export default function RecipeAdd() {
       >
         <Text style={styles.pageTitle}>新增食譜</Text>
 
-        {/* 菜名 */}
         <Text style={styles.label}>菜名 *</Text>
         <TextInput
           style={styles.input}
@@ -78,7 +129,6 @@ export default function RecipeAdd() {
           onChangeText={setTitle}
         />
 
-        {/* 食材 */}
         <Text style={styles.label}>食材 *</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
@@ -90,7 +140,6 @@ export default function RecipeAdd() {
           textAlignVertical="top"
         />
 
-        {/* 烹調步驟 */}
         <Text style={styles.label}>烹調步驟 *</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
@@ -102,7 +151,6 @@ export default function RecipeAdd() {
           textAlignVertical="top"
         />
 
-        {/* 烹調時長 */}
         <Text style={styles.label}>烹調時長</Text>
         <TextInput
           style={styles.input}
@@ -113,7 +161,6 @@ export default function RecipeAdd() {
           keyboardType="numeric"
         />
 
-        {/* 個人備註 */}
         <Text style={styles.label}>個人備註</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
@@ -125,7 +172,6 @@ export default function RecipeAdd() {
           textAlignVertical="top"
         />
 
-        {/* 狀態 */}
         <Text style={styles.label}>狀態</Text>
         <View style={styles.row}>
           <Pressable
@@ -163,26 +209,46 @@ export default function RecipeAdd() {
           </Pressable>
         </View>
 
-        {/* 標籤（多選） */}
         <Text style={styles.label}>標籤（多選）</Text>
-        <View style={styles.tagWrap}>
-          {ALL_TAGS.map((tag) => {
-            const active = selectedTags.includes(tag);
-            return (
-              <Pressable
-                key={tag}
-                onPress={() => toggleTag(tag)}
-                style={[styles.tagChip, active && styles.tagChipActive]}
-              >
-                <Text style={[styles.tagText, active && styles.tagTextActive]}>
-                  {tag}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <TextInput
+          style={[styles.input, styles.tagSearchInput]}
+          placeholder="搜尋標籤（沒有的話可直接新增）"
+          placeholderTextColor="#9B8F82"
+          value={tagSearch}
+          onChangeText={setTagSearch}
+        />
 
-        {/* 相片（預留拍照功能） */}
+        {canCreateTag && (
+          <Pressable style={styles.quickAddBtn} onPress={handleQuickAddTag}>
+            <Text style={styles.tagTextActive}>
+              ＋ 新增並選取「{trimmedTagSearch}」
+            </Text>
+          </Pressable>
+        )}
+
+<View style={styles.tagWrap}>
+  {visibleTags.length === 0 ? (
+    <Text style={styles.emptyTagText}>找不到符合的標籤</Text>
+  ) : (
+    visibleTags.map((tag:any) => {
+      const active = selectedTags.includes(tag);
+      return (
+        <Pressable
+          key={tag}
+          onPress={() => toggleTag(tag)}
+          style={[styles.tagChip, active && styles.tagChipActive]}
+        >
+          <Text style={[styles.tagText, active && styles.tagTextActive]}>
+            {tag}
+          </Text>
+        </Pressable>
+      );
+    })
+  )}
+</View>
+
+
+
         <Text style={styles.label}>相片</Text>
         <Pressable
           style={styles.photoBox}
@@ -191,7 +257,6 @@ export default function RecipeAdd() {
           <Text style={styles.photoText}>📷 上傳成品相片（待接入拍照）</Text>
         </Pressable>
 
-        {/* 底部按鈕 */}
         <View style={styles.actionRow}>
           <Pressable style={styles.saveBtn} onPress={handleSave}>
             <Text style={styles.actionBtnText}>儲存</Text>
@@ -206,28 +271,10 @@ export default function RecipeAdd() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F5EFE6',
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 32,
-  },
-  pageTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#3D3226',
-    marginBottom: 14,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#4A4036',
-    marginTop: 12,
-    marginBottom: 6,
-  },
+  screen: { flex: 1, backgroundColor: '#F5EFE6' },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 },
+  pageTitle: { fontSize: 22, fontWeight: '700', color: '#3D3226', marginBottom: 14 },
+  label: { fontSize: 14, fontWeight: '700', color: '#4A4036', marginTop: 12, marginBottom: 6 },
   input: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
@@ -238,13 +285,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#3D3226',
   },
-  textArea: {
-    minHeight: 96,
+  textArea: { minHeight: 96 },
+  tagSearchInput: { marginBottom: 8 },
+  quickAddBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#F4B88A',
+    marginBottom: 8,
   },
-  row: {
-    flexDirection: 'row',
-    gap: 10,
-  },
+  emptyTagText: { fontSize: 13, color: '#9B8F82', paddingVertical: 4 },
+  row: { flexDirection: 'row', gap: 10 },
   statusBtn: {
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -253,24 +305,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E0D5',
   },
-  statusBtnActive: {
-    backgroundColor: '#F4B88A',
-    borderColor: '#F4B88A',
-  },
-  statusText: {
-    fontSize: 14,
-    color: '#5C5044',
-    fontWeight: '600',
-  },
-  statusTextActive: {
-    color: '#3D3226',
-    fontWeight: '700',
-  },
-  tagWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
+  statusBtnActive: { backgroundColor: '#F4B88A', borderColor: '#F4B88A' },
+  statusText: { fontSize: 14, color: '#5C5044', fontWeight: '600' },
+  statusTextActive: { color: '#3D3226', fontWeight: '700' },
+  tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tagChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -279,18 +317,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E0D5',
   },
-  tagChipActive: {
-    backgroundColor: '#F4B88A',
-    borderColor: '#F4B88A',
-  },
-  tagText: {
-    fontSize: 14,
-    color: '#5C5044',
-  },
-  tagTextActive: {
-    color: '#3D3226',
-    fontWeight: '700',
-  },
+  tagChipActive: { backgroundColor: '#F4B88A', borderColor: '#F4B88A' },
+  tagText: { fontSize: 14, color: '#5C5044' },
+  tagTextActive: { color: '#3D3226', fontWeight: '700' },
   photoBox: {
     height: 120,
     backgroundColor: '#FFFFFF',
@@ -301,30 +330,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoText: {
-    fontSize: 14,
-    color: '#7A6F63',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 22,
-  },
-  saveBtn: {
-    backgroundColor: '#16A34A',
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  cancelBtn: {
-    backgroundColor: '#6B7280',
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  actionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
+  photoText: { fontSize: 14, color: '#7A6F63' },
+  actionRow: { flexDirection: 'row', gap: 12, marginTop: 22 },
+  saveBtn: { backgroundColor: '#16A34A', paddingHorizontal: 22, paddingVertical: 12, borderRadius: 10 },
+  cancelBtn: { backgroundColor: '#6B7280', paddingHorizontal: 22, paddingVertical: 12, borderRadius: 10 },
+  actionBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 });

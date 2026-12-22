@@ -1,14 +1,25 @@
-import React from 'react';
-import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { RECIPES_DATA } from '@/data/mockRecipes';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { createTable, getAllRecipes, type Recipe } from '@/app/db/recipes';
 
 export default function NoteScreen() {
   const router = useRouter();
+  const [notesList, setNotesList] = useState<Recipe[]>([]);
 
-  const recipesWithNotes = RECIPES_DATA.filter(
-    (item) => item.notes && item.notes.trim().length > 0
+  useFocusEffect(
+    useCallback(() => {
+      createTable();
+      const all = getAllRecipes();
+      setNotesList(all.filter((r) => r.notes && r.notes.trim() !== ''));
+    }, [])
   );
 
   return (
@@ -21,20 +32,26 @@ export default function NoteScreen() {
       </View>
 
       <FlatList
-        data={recipesWithNotes}
+        data={notesList}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>目前還沒有任何食譜備註</Text>}
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>目前還沒有任何食譜備註。</Text>
+          </View>
+        }
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.cardTop}>
+          <Pressable
+            style={styles.card}
+          >
+            <View style={styles.cardHeader}>
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.status}>
-                {item.status === 'tried' ? '✅ 已嘗試' : '⏳ 待嘗試'}
+                {item.status === 'tried' ? '已嘗試' : '待嘗試'}
               </Text>
             </View>
-            <Text style={styles.note}>{item.notes}</Text>
-          </View>
+            <Text style={styles.noteText}>{item.notes}</Text>
+          </Pressable>
         )}
       />
     </SafeAreaView>
@@ -45,14 +62,13 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#F5EFE6',
-    paddingHorizontal: 16,
-    paddingTop: 12,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   pageTitle: {
     fontSize: 22,
@@ -61,20 +77,21 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: 15,
-    color: '#7A6F63',
+    color: '#6E7F5B',
     fontWeight: '600',
   },
-  list: {
-    gap: 12,
+  listContent: {
+    paddingHorizontal: 16,
     paddingBottom: 24,
+    gap: 12,
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    gap: 8,
+    borderRadius: 14,
+    padding: 14,
+    gap: 6,
   },
-  cardTop: {
+  cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -83,19 +100,24 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#3D3226',
+    flex: 1,
   },
   status: {
     fontSize: 12,
-    color: '#7A6F63',
+    color: '#6E7F5B',
+    fontWeight: '600',
   },
-  note: {
+  noteText: {
     fontSize: 14,
+    color: '#5C4F40',
     lineHeight: 20,
-    color: '#5C5044',
   },
-  empty: {
-    textAlign: 'center',
-    color: '#8E8377',
-    marginTop: 40,
+  emptyBox: {
+    paddingVertical: 48,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#8C7A6B',
   },
 });

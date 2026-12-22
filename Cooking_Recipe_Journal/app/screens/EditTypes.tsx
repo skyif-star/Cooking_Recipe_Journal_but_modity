@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -9,20 +9,29 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { TAGS_DATA, updateTagsData } from '@/data/mockRecipes';
+import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  createTable,
+  getAllTags,
+  addTag,
+  renameTag,
+  deleteTag,
+  countRecipesByTag,
+} from '@/app/db/recipes';
 
 export default function EditTypes() {
   const router = useRouter();
-  const [tags, setTags] = useState<string[]>([...TAGS_DATA]);
+  const [tags, setTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState('');
   const [editingTag, setEditingTag] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState('');
 
-  const syncTags = (next: string[]) => {
-    setTags(next);
-    updateTagsData(next);
-  };
+  const loadTags = useCallback(() => {
+    createTable();
+    setTags(getAllTags());
+  }, []);
+
+  useFocusEffect(loadTags);
 
   // 新增標籤
   const handleAdd = () => {
@@ -35,8 +44,9 @@ export default function EditTypes() {
       Alert.alert('重複標籤', `「${trimmed}」已經存在了。`);
       return;
     }
-    syncTags([...tags, trimmed]);
+    addTag(trimmed);
     setNewTag('');
+    loadTags();
   };
 
   // 開始編輯
@@ -56,20 +66,32 @@ export default function EditTypes() {
       Alert.alert('重複標籤', `「${trimmed}」已經存在了。`);
       return;
     }
-    const next = tags.map((t) => (t === editingTag ? trimmed : t));
-    syncTags(next);
+    if (editingTag && trimmed !== editingTag) {
+      renameTag(editingTag, trimmed);
+      loadTags();
+    }
     setEditingTag(null);
     setEditingValue('');
   };
 
-  // 刪除標籤
+  // 刪除標籤（若該標籤下已有食譜，跳出筆數警告確認）
   const handleDelete = (tag: string) => {
-    Alert.alert('刪除標籤', `確定要刪除「${tag}」嗎？`, [
+    const count = countRecipesByTag(tag);
+
+    const message =
+      count > 0
+        ? `「${tag}」目前有 ${count} 道食譜使用中。\n刪除後會從這些食譜中移除此標籤，確定要刪除嗎？`
+        : `確定要刪除「${tag}」嗎？`;
+
+    Alert.alert(count > 0 ? '⚠️ 標籤尚有資料' : '刪除標籤', message, [
       { text: '取消', style: 'cancel' },
       {
-        text: '刪除',
+        text: '確定刪除',
         style: 'destructive',
-        onPress: () => syncTags(tags.filter((t) => t !== tag)),
+        onPress: () => {
+          deleteTag(tag);
+          loadTags();
+        },
       },
     ]);
   };
@@ -99,7 +121,7 @@ export default function EditTypes() {
         </Pressable>
       </View>
 
-      {/* 標籤列表（可編輯 / 刪除） */}
+      {/* 標籤列表（含食譜數量） */}
       <FlatList
         data={tags}
         keyExtractor={(item) => item}
@@ -107,6 +129,8 @@ export default function EditTypes() {
         ListEmptyComponent={<Text style={styles.empty}>目前沒有任何標籤</Text>}
         renderItem={({ item }) => {
           const isEditing = editingTag === item;
+          const usedCount = countRecipesByTag(item);
+
           return (
             <View style={styles.tagCard}>
               {isEditing ? (
@@ -117,7 +141,10 @@ export default function EditTypes() {
                   autoFocus
                 />
               ) : (
-                <Text style={styles.tagName}>🏷️ {item}</Text>
+                <View style={styles.tagInfo}>
+                  <Text style={styles.tagName}>🏷️ {item}</Text>
+                  <Text style={styles.tagCount}>{usedCount} 道食譜</Text>
+                </View>
               )}
 
               <View style={styles.btnGroup}>
@@ -203,7 +230,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     gap: 8,
   },
-  tagName: { fontSize: 16, color: '#3D3226', fontWeight: '600', flex: 1 },
+  tagInfo: { flex: 1, gap: 2 },
+  tagName: { fontSize: 16, color: '#3D3226', fontWeight: '600' },
+  tagCount: { fontSize: 12, color: '#8E8377' },
   editInput: {
     flex: 1,
     borderWidth: 1,

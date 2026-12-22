@@ -1,19 +1,25 @@
-import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+} from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Input, InputField, InputSlot } from '@/components/ui/input';
+import { createTable, getAllTags } from '@/app/db/recipes';
 
 export type RecipeStatus = 'all' | 'pending' | 'tried';
 
 type RecipeSearchProps = {
   keyword: string;
-  setKeyword: (text: string) => void;
+  setKeyword: (value: string) => void;
   selectedTag: string;
-  setSelectedTag: (tag: string) => void;
+  setSelectedTag: (value: string) => void;
   selectedStatus: RecipeStatus;
-  setSelectedStatus: (status: RecipeStatus) => void;
+  setSelectedStatus: (value: RecipeStatus) => void;
 };
-
-const DEFAULT_TAGS = ['全部', '中餐', '甜品', '煲湯', '麵飯'];
 
 const STATUS_TABS: { key: RecipeStatus; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -29,43 +35,59 @@ export default function RecipeSearch({
   selectedStatus,
   setSelectedStatus,
 }: RecipeSearchProps) {
+  const [tags, setTags] = useState<string[]>(['全部']);
+
+  useFocusEffect(
+    useCallback(() => {
+      createTable();
+      const dbTags = getAllTags();
+      setTags(['全部', ...dbTags]);
+
+      if (selectedTag !== '全部' && !dbTags.includes(selectedTag)) {
+        setSelectedTag('全部');
+      }
+    }, [selectedTag, setSelectedTag])
+  );
+
   return (
     <View style={styles.container}>
-      {/* 1. 圓角白底搜尋框 */}
-      <Input style={styles.searchBox}>
-        <InputSlot style={styles.iconSlot}>
-          <Text style={styles.searchEmoji}>🔍</Text>
-        </InputSlot>
-        <InputField
-          placeholder="搜尋菜名或食材"
-          placeholderTextColor="#A0958A"
-          value={keyword}
-          onChangeText={setKeyword}
-          returnKeyType="search"
-          style={styles.inputText}
-        />
-        {keyword.length > 0 && (
-          <InputSlot style={styles.clearSlot} onPress={() => setKeyword('')}>
-            <Text style={styles.clearText}>✕</Text>
+      {/* 搜尋框 */}
+      <View style={styles.searchWrap}>
+        <Input style={styles.inputBox}>
+          <InputSlot style={styles.iconSlot}>
+            <Text style={styles.searchIcon}>🔍</Text>
           </InputSlot>
-        )}
-      </Input>
+          <InputField
+            placeholder="搜尋菜名或備註..."
+            value={keyword}
+            onChangeText={setKeyword}
+            style={styles.inputField}
+          />
+          {keyword.length > 0 && (
+            <InputSlot style={styles.clearSlot}>
+              <Pressable onPress={() => setKeyword('')}>
+                <Text style={styles.clearText}>✕</Text>
+              </Pressable>
+            </InputSlot>
+          )}
+        </Input>
+      </View>
 
-      {/* 2. 分類膠囊列（可橫向滑動） */}
+      {/* 標籤篩選（來自 SQLite tags 表） */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.tagRow}
       >
-        {DEFAULT_TAGS.map((tag) => {
-          const isActive = selectedTag === tag;
+        {tags.map((tag) => {
+          const active = selectedTag === tag;
           return (
             <Pressable
               key={tag}
+              style={[styles.tagChip, active && styles.tagChipActive]}
               onPress={() => setSelectedTag(tag)}
-              style={[styles.tagChip, isActive && styles.tagChipActive]}
             >
-              <Text style={[styles.tagText, isActive && styles.tagTextActive]}>
+              <Text style={[styles.tagText, active && styles.tagTextActive]}>
                 {tag}
               </Text>
             </Pressable>
@@ -73,24 +95,21 @@ export default function RecipeSearch({
         })}
       </ScrollView>
 
-      {/* 3. 底線式狀態 Tab 列 */}
+      {/* 狀態分頁 */}
       <View style={styles.statusRow}>
-        {STATUS_TABS.map((item) => {
-          const isActive = selectedStatus === item.key;
+        {STATUS_TABS.map((tab) => {
+          const active = selectedStatus === tab.key;
           return (
             <Pressable
-              key={item.key}
-              onPress={() => setSelectedStatus(item.key)}
-              style={styles.statusTab}
+              key={tab.key}
+              style={[styles.statusTab, active && styles.statusTabActive]}
+              onPress={() => setSelectedStatus(tab.key)}
             >
               <Text
-                style={[styles.statusText, isActive && styles.statusTextActive]}
+                style={[styles.statusText, active && styles.statusTextActive]}
               >
-                {item.label}
+                {tab.label}
               </Text>
-              <View
-                style={[styles.underline, isActive && styles.underlineActive]}
-              />
             </Pressable>
           );
         })}
@@ -101,45 +120,83 @@ export default function RecipeSearch({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 6,
+    paddingTop: 8,
+    gap: 10,
   },
-  searchBox: {
-    height: 48,
+  searchWrap: {
+    paddingHorizontal: 16,
+  },
+  inputBox: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 999,
-    borderWidth: 0,
-    paddingHorizontal: 14,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#E5DCCE',
+    height: 44,
+    paddingHorizontal: 12,
     alignItems: 'center',
   },
-  iconSlot: { marginRight: 8 },
-  searchEmoji: { fontSize: 16 },
-  inputText: { fontSize: 15, color: '#3D3226' },
-  clearSlot: { paddingLeft: 8 },
-  clearText: { fontSize: 15, color: '#A0958A' },
-  tagRow: { flexDirection: 'row', gap: 10 },
+  iconSlot: {
+    marginRight: 6,
+  },
+  searchIcon: {
+    fontSize: 15,
+  },
+  inputField: {
+    fontSize: 14,
+    color: '#3D3226',
+  },
+  clearSlot: {
+    paddingLeft: 8,
+  },
+  clearText: {
+    fontSize: 14,
+    color: '#8C7A6B',
+  },
+  tagRow: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
   tagChip: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E0D5',
   },
-  tagChipActive: { backgroundColor: '#F4B88A', borderColor: '#F4B88A' },
-  tagText: { fontSize: 14, color: '#5C5044', fontWeight: '500' },
-  tagTextActive: { color: '#3D3226', fontWeight: '700' },
-  statusRow: { flexDirection: 'row', gap: 24, paddingLeft: 4 },
-  statusTab: { alignItems: 'center', gap: 6 },
-  statusText: { fontSize: 16, color: '#8E8377', fontWeight: '600' },
-  statusTextActive: { color: '#3D3226', fontWeight: '700' },
-  underline: {
-    width: '100%',
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: 'transparent',
+  tagChipActive: {
+    backgroundColor: '#6E7F5B',
   },
-  underlineActive: { backgroundColor: '#F4B88A' },
+  tagText: {
+    fontSize: 13,
+    color: '#5C4F40',
+    fontWeight: '500',
+  },
+  tagTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#887e6e',
+    paddingHorizontal: 16,
+  },
+  statusTab: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  statusTabActive: {
+    borderBottomColor: '#6E7F5B',
+  },
+  statusText: {
+    fontSize: 14,
+    color: '#78685a',
+    fontWeight: '500',
+  },
+  statusTextActive: {
+    color: '#3D3226',
+    fontWeight: '700',
+  },
 });
