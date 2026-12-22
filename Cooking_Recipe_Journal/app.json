@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Glue03",
-    "slug": "Glue03",
+    "name": "Cooking_Recipe_Journal",
+    "slug": "Cooking_Recipe_Journal",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "glue03",
+    "scheme": "Cooking_Recipe_Journal",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true

@@ -11,7 +11,7 @@ npm install
 ## Run on Android Studio Emulator
 
 ```bash
-npx expo start
+npx expo start --android
 ```
 
 <br>

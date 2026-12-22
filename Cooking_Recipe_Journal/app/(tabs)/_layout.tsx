@@ -13,24 +13,22 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: Colors[colorScheme].tint,
-        // Disable the static render of the header on web
-        // to prevent a hydration error in React Navigation v6.
-        headerShown: useClientOnlyValue(false, true),
-      }}>
+        headerShown: false,
+      }}
+    >
       <Tabs.Screen
         name="homescreen"
         options={{
-          // title: 'Tab One',
-          title: 'Home',
+          title: "食譜",
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
+                ios: "book.closed",
+                android: "menu_book",
+                web: "book",
               }}
               tintColor={color}
-              size={28}
+              size={26}
             />
           ),
           headerRight: () => (
@@ -38,7 +36,7 @@ export default function TabLayout() {
               <Pressable style={{ marginRight: 15 }}>
                 {({ pressed }) => (
                   <SymbolView
-                    name={{ ios: 'info.circle', android: 'info', web: 'info' }}
+                    name={{ ios: "info.circle", android: "info", web: "info" }}
                     size={25}
                     tintColor={Colors[colorScheme].text}
                     style={{ opacity: pressed ? 0.5 : 1 }}
@@ -50,44 +48,22 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        // name="two"
-        name="cart"
-
+        name="more"
         options={{
-          // title: 'Tab Two',
-          title: 'Cart',
+          title: "更多",
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
+                ios: "line.3.horizontal",
+                android: "menu",
+                web: "menu",
               }}
               tintColor={color}
-              size={28}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="user"
-        options={{
-          // title: 'Tab Two',
-          title: 'User',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
+              size={26}
             />
           ),
         }}
       />
     </Tabs>
-
   );
 }
