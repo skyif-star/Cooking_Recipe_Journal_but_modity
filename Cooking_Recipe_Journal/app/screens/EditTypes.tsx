@@ -300,7 +300,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FEE2E2',
   },
-  deleteBtnText: { color: '#B91C1C', fontSize: 13, fontWeight: '600' },
   deleteBtnText: { 
     color: '#B91C1C', 
     fontSize: 13, 

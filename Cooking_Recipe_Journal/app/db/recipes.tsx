@@ -157,3 +157,7 @@ export const deleteTag = (tagName: string) => {
     }
   }
 };
+
+export default function RecipesDb() {
+  return null;
+}
