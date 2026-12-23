@@ -16,7 +16,7 @@ const MENU_ITEMS = [
     key: 'tags',
     icon: '🏷️',
     title: '標籤管理',
-    subtitle: '目前 4 個標籤：中餐、甜品、煲湯、麵飯',
+    subtitle: '管理標籤',
     route: '/screens/EditTypes' as const,
   },
   {

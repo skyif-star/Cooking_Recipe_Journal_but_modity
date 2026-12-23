@@ -1,7 +1,16 @@
 import React from 'react';
-import { View,Text,ScrollView,Pressable,Image,StyleSheet} from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  Image,
+  StyleSheet,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { createTable, deleteRecipeById } from '@/app/db/recipes';
 
 type ParsedSections = {
   ingredients: string;
@@ -83,10 +92,44 @@ export default function InfoPage() {
     typeof item.cook_time_min === 'number' ? item.cook_time_min : null;
   const notesRaw = typeof item.notes === 'string' ? item.notes : '';
   const sections = parseCombinedNotes(notesRaw);
+  const itemId = item.id;
 
   const fallbackEntries = Object.entries(item).filter(
     ([key]) => !['title', 'image_path', 'tags'].includes(key)
   );
+
+  const handleDelete = () => {
+    if (itemId === undefined || itemId === null) {
+      Alert.alert('無法刪除', '這筆資料缺少編號（id）。');
+      return;
+    }
+
+    Alert.alert(
+      '刪除確認',
+      `確定要刪除「${title}」嗎？刪除後將無法復原。`,
+      [
+        {
+          text: '取消',
+          style: 'cancel',
+        },
+        {
+          text: '刪除',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              createTable();
+              deleteRecipeById(Number(itemId));
+              console.log('Deleted recipe id:', Number(itemId));
+              router.back();
+            } catch (e) {
+              console.error('Delete recipe error:', e);
+              Alert.alert('刪除失敗', String(e));
+            }
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -182,10 +225,24 @@ export default function InfoPage() {
           ))
         )}
 
-        {/* 底部返回按鈕 */}
-        <Pressable style={styles.bottomBtn} onPress={() => router.back()}>
-          <Text style={styles.bottomBtnText}>返回</Text>
-        </Pressable>
+        {/* 底部操作按鈕列 */}
+        <View style={styles.actionRow}>
+          <Pressable
+            style={[styles.bottomBtn, styles.actionBtn]}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.bottomBtnText}>返回</Text>
+          </Pressable>
+
+          {isRecipe && (
+            <Pressable
+              style={[styles.deleteBtn, styles.actionBtn]}
+              onPress={handleDelete}
+            >
+              <Text style={styles.deleteBtnText}>刪除</Text>
+            </Pressable>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -266,6 +323,15 @@ const styles = StyleSheet.create({
     color: '#3D3226',
     lineHeight: 23,
   },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 6,
+  },
+  actionBtn: {
+    flex: 1,
+    marginTop: 0,
+  },
   bottomBtn: {
     backgroundColor: '#F4B88A',
     borderRadius: 14,
@@ -277,6 +343,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#3D3226',
+  },
+  deleteBtn: {
+    backgroundColor: '#FBE4E4',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  deleteBtnText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#B42318',
   },
   emptyWrap: {
     flex: 1,
