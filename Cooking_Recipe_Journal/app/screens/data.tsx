@@ -1,14 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  ScrollView,
-} from 'react-native';
+import {View,Text,Pressable,StyleSheet,ScrollView,} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { createTable, getAllRecipes, getAllTags } from '@/app/db/recipes';
+import { createTable, getAllRecipes, getAllTags, returnlink} from '@/app/db/recipes';
+
 
 export default function DataScreen() {
   const router = useRouter();
@@ -19,6 +14,7 @@ export default function DataScreen() {
     tags: 0,
     withNotes: 0,
   });
+  const link = returnlink();
 
   useFocusEffect(
     useCallback(() => {
@@ -49,7 +45,9 @@ export default function DataScreen() {
         <View style={styles.card}>
           <Text style={styles.appTitle}>美食烹飪食譜記錄本</Text>
           <Text style={styles.subtitle}>
-            使用本機 SQLite（db.recipeDb）離線儲存食譜與標籤。
+
+            使用本機 SQLite 離線儲存食譜與標籤。 {link}
+            
           </Text>
         </View>
 

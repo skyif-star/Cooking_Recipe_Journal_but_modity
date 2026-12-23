@@ -12,6 +12,7 @@ export type Recipe = {
   tags: string[];
 };
 
+let SQLitePath = "";
 let _db: SQLite.SQLiteDatabase | null = null;
 let isInitialized = false;
 
@@ -20,6 +21,7 @@ const getDb = () => {
     _db = SQLite.openDatabaseSync('db.recipeDb', { useNewConnection: true });
   }
   return _db;
+  
 };
 
 type RecipeRow = Omit<Recipe, 'tags'> & { tags: string };
@@ -29,8 +31,14 @@ const toRecipe = (row: RecipeRow): Recipe => ({
   tags: row.tags ? JSON.parse(row.tags) : [],
 });
 
+
+export const returnlink = () =>{
+    return SQLitePath = getDb().databasePath
+}
+
 export const createTable = () => {
-  if (isInitialized) return;
+  if (isInitialized) return 
+  console.log('SQLite path:', getDb().databasePath);
 
   const sql = `
     CREATE TABLE IF NOT EXISTS recipes (

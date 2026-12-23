@@ -1,23 +1,8 @@
 import React, { useCallback, useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  FlatList,
-  Alert,
-  StyleSheet,
-} from 'react-native';
+import {View,Text,TextInput,Pressable,FlatList,Alert,StyleSheet} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import {
-  createTable,
-  getAllTags,
-  addTag,
-  renameTag,
-  deleteTag,
-  countRecipesByTag,
-} from '@/app/db/recipes';
+import {createTable,getAllTags,addTag,renameTag,deleteTag,countRecipesByTag,} from '@/app/db/recipes';
 
 export default function EditTypes() {
   const router = useRouter();
@@ -198,9 +183,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 16,
   },
-  pageTitle: { fontSize: 22, fontWeight: '700', color: '#3D3226' },
-  backText: { fontSize: 15, color: '#7A6F63', fontWeight: '600' },
-  addRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  pageTitle: { 
+    fontSize: 22, 
+    fontWeight: '700', 
+    color: '#3D3226' 
+  },
+  backText: {
+  fontSize: 15, 
+  color: '#7A6F63', 
+  fontWeight: '600' 
+  },
+  addRow: { 
+  flexDirection: 'row', 
+  gap: 10, 
+  marginBottom: 16 
+  },
   input: {
     flex: 1,
     backgroundColor: '#FFFFFF',
@@ -218,8 +215,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     justifyContent: 'center',
   },
-  addBtnText: { color: '#3D3226', fontWeight: '700', fontSize: 15 },
-  list: { gap: 10, paddingBottom: 24 },
+  addBtnText: { 
+  color: '#3D3226', 
+  fontWeight: '700', 
+  fontSize: 15 
+  },
+  list: { 
+  gap: 10, 
+  paddingBottom: 24 
+  },
   tagCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -230,9 +234,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     gap: 8,
   },
-  tagInfo: { flex: 1, gap: 2 },
-  tagName: { fontSize: 16, color: '#3D3226', fontWeight: '600' },
-  tagCount: { fontSize: 12, color: '#8E8377' },
+  tagInfo: { 
+    flex: 1, 
+    gap: 2 
+  },
+  tagName: {
+    fontSize: 16, 
+    color: '#3D3226', 
+    fontWeight: '600'
+  },
+  tagCount: { 
+  fontSize: 12, 
+  color: '#8E8377' 
+  },
   editInput: {
     flex: 1,
     borderWidth: 1,
@@ -243,28 +257,43 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#3D3226',
   },
-  btnGroup: { flexDirection: 'row', gap: 6 },
+  btnGroup: { 
+  flexDirection: 'row', 
+  gap: 6 
+  },
   editBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#E8F3E8',
   },
-  editBtnText: { color: '#3B6E47', fontSize: 13, fontWeight: '600' },
+  editBtnText: { 
+    color: '#3B6E47', 
+    fontSize: 13, 
+    fontWeight: '600' 
+  },
   saveBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#16A34A',
   },
-  saveBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  saveBtnText: { 
+    color: '#FFFFFF', 
+    fontSize: 13, 
+    fontWeight: '600' 
+  },
   cancelBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#E5E7EB',
   },
-  cancelBtnText: { color: '#374151', fontSize: 13, fontWeight: '600' },
+  cancelBtnText: { 
+    color: '#374151', 
+    fontSize: 13, 
+    fontWeight: '600' 
+  },
   deleteBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -272,5 +301,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEE2E2',
   },
   deleteBtnText: { color: '#B91C1C', fontSize: 13, fontWeight: '600' },
-  empty: { textAlign: 'center', color: '#8E8377', marginTop: 40 },
+  deleteBtnText: { 
+    color: '#B91C1C', 
+    fontSize: 13, 
+    fontWeight: '600' 
+  },
+  empty: { 
+    textAlign: 'center', 
+    color: '#8E8377', 
+    marginTop: 40 
+  },
 });

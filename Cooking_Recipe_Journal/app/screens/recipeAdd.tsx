@@ -271,10 +271,28 @@ export default function RecipeAdd() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F5EFE6' },
-  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 },
-  pageTitle: { fontSize: 22, fontWeight: '700', color: '#3D3226', marginBottom: 14 },
-  label: { fontSize: 14, fontWeight: '700', color: '#4A4036', marginTop: 12, marginBottom: 6 },
+  screen: { 
+   flex: 1, 
+   backgroundColor: '#F5EFE6' 
+  },
+  content: { 
+   paddingHorizontal: 16, 
+   paddingTop: 12, 
+   paddingBottom: 32 
+  },
+  pageTitle: {
+   fontSize: 22, 
+   fontWeight: '700', 
+   color: '#3D3226', 
+   marginBottom: 14 
+  },
+  label: {
+   fontSize: 14, 
+   fontWeight: '700', 
+   color: '#4A4036', 
+   marginTop: 12, 
+   marginBottom: 6 
+  },
   input: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
@@ -285,8 +303,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#3D3226',
   },
-  textArea: { minHeight: 96 },
-  tagSearchInput: { marginBottom: 8 },
+  textArea: { 
+    minHeight: 96 
+  },
+  tagSearchInput: { 
+   marginBottom: 8 
+  },
   quickAddBtn: {
     alignSelf: 'flex-start',
     paddingHorizontal: 14,
@@ -295,8 +317,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4B88A',
     marginBottom: 8,
   },
-  emptyTagText: { fontSize: 13, color: '#9B8F82', paddingVertical: 4 },
-  row: { flexDirection: 'row', gap: 10 },
+  emptyTagText: { 
+    fontSize: 13, 
+    color: '#9B8F82', 
+    paddingVertical: 4 
+  },
+  row: { 
+    flexDirection: 'row', 
+    gap: 10 
+  },
   statusBtn: {
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -305,10 +334,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E0D5',
   },
-  statusBtnActive: { backgroundColor: '#F4B88A', borderColor: '#F4B88A' },
-  statusText: { fontSize: 14, color: '#5C5044', fontWeight: '600' },
-  statusTextActive: { color: '#3D3226', fontWeight: '700' },
-  tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  statusBtnActive: { 
+    backgroundColor: '#F4B88A', 
+    borderColor: '#F4B88A' 
+  },
+  statusText: { 
+   fontSize: 14, 
+   color: '#5C5044', 
+   fontWeight: '600' 
+  },
+  statusTextActive: { 
+   color: '#3D3226', 
+   fontWeight: '700' 
+  },
+  tagWrap: { 
+   flexDirection: 'row', 
+   flexWrap: 'wrap', 
+   gap: 8 
+  },
   tagChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -317,9 +360,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8E0D5',
   },
-  tagChipActive: { backgroundColor: '#F4B88A', borderColor: '#F4B88A' },
-  tagText: { fontSize: 14, color: '#5C5044' },
-  tagTextActive: { color: '#3D3226', fontWeight: '700' },
+  tagChipActive: { 
+   backgroundColor: '#F4B88A', 
+   borderColor: '#F4B88A' 
+  },
+  tagText: { 
+   fontSize: 14, 
+   color: '#5C5044' 
+  },
+  tagTextActive: { 
+   color: '#3D3226', 
+   fontWeight: '700' 
+  },
   photoBox: {
     height: 120,
     backgroundColor: '#FFFFFF',
@@ -330,9 +382,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoText: { fontSize: 14, color: '#7A6F63' },
-  actionRow: { flexDirection: 'row', gap: 12, marginTop: 22 },
-  saveBtn: { backgroundColor: '#16A34A', paddingHorizontal: 22, paddingVertical: 12, borderRadius: 10 },
-  cancelBtn: { backgroundColor: '#6B7280', paddingHorizontal: 22, paddingVertical: 12, borderRadius: 10 },
-  actionBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  photoText: { 
+    fontSize: 14, 
+    color: '#7A6F63' 
+  },
+  actionRow: { 
+    flexDirection: 'row', 
+    gap: 12, 
+    marginTop: 22 
+  },
+  saveBtn: { 
+    backgroundColor: '#16A34A', 
+    paddingHorizontal: 22, 
+    paddingVertical: 12, 
+    borderRadius: 10 
+  },
+  cancelBtn: { 
+    backgroundColor: '#6B7280', 
+    paddingHorizontal: 22, 
+    paddingVertical: 12, 
+    borderRadius: 10 
+  },
+  actionBtnText: { 
+    color: '#FFFFFF', 
+    fontSize: 15, 
+    fontWeight: '700'
+  },
 });

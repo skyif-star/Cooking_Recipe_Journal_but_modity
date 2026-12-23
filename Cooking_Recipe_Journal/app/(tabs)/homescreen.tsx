@@ -29,7 +29,7 @@ export default function HomeScreen() {
     }
   }, [status]);
 
-  // 下面 filteredRecipes 和 return 都不用動
+
 
 
   const filteredRecipes = recipes.filter((item) => {
