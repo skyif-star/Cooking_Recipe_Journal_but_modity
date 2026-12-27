@@ -5,6 +5,7 @@ import { Platform, Pressable } from 'react-native';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -47,6 +48,18 @@ export default function TabLayout() {
           ),
         }}
       />
+
+<Tabs.Screen
+  name="calendar"
+  options={{
+    title: '日曆',
+    tabBarIcon: ({ color, size }) => (
+      <Ionicons name="calendar-outline" size={size} color={color} />
+    ),
+  }}
+/>
+
+
       <Tabs.Screen
         name="more"
         options={{

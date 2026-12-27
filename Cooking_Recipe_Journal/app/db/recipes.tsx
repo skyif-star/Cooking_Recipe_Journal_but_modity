@@ -4,6 +4,7 @@ export type Recipe = {
   id: number;
   title: string;
   image_path: string | null;
+  video_path: string | null;
   cook_time_min: number;
   status: 'pending' | 'tried';
   notes: string;
@@ -12,39 +13,37 @@ export type Recipe = {
   tags: string[];
 };
 
-let SQLitePath = "";
 let _db: SQLite.SQLiteDatabase | null = null;
 let isInitialized = false;
 
 const getDb = () => {
   if (!_db) {
     _db = SQLite.openDatabaseSync('db.recipeDb', { useNewConnection: true });
+    console.log('SQLite path:', _db.databasePath);
   }
   return _db;
-  
 };
 
-type RecipeRow = Omit<Recipe, 'tags'> & { tags: string };
+type RecipeRow = Omit<Recipe, 'tags' | 'video_path'> & {
+  tags: string;
+  video_path?: string | null;
+};
 
 const toRecipe = (row: RecipeRow): Recipe => ({
   ...row,
+  video_path: row.video_path ?? null,
   tags: row.tags ? JSON.parse(row.tags) : [],
 });
 
-
-export const returnlink = () =>{
-    return SQLitePath = getDb().databasePath
-}
-
 export const createTable = () => {
-  if (isInitialized) return 
-  console.log('SQLite path:', getDb().databasePath);
+  if (isInitialized) return;
 
   const sql = `
     CREATE TABLE IF NOT EXISTS recipes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
       image_path TEXT,
+      video_path TEXT,
       cook_time_min INTEGER DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'pending',
       notes TEXT DEFAULT '',
@@ -66,6 +65,13 @@ export const createTable = () => {
     getDb().execSync(sql);
   }
 
+  // 讓原本就存在的舊 recipes 表自動補上 video_path 欄位
+  try {
+    getDb().execSync('ALTER TABLE recipes ADD COLUMN video_path TEXT;');
+  } catch {
+    // 欄位已存在，忽略
+  }
+
   isInitialized = true;
 };
 
@@ -79,6 +85,7 @@ export const getAllRecipes = (): Recipe[] => {
 export const addRecipe = (input: {
   title: string;
   image_path: string | null;
+  video_path?: string | null;
   cook_time_min: number;
   status: 'pending' | 'tried';
   notes: string;
@@ -86,10 +93,11 @@ export const addRecipe = (input: {
 }) => {
   const now = new Date().toISOString();
   return getDb().runSync(
-    `INSERT INTO recipes (title, image_path, cook_time_min, status, notes, tags, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO recipes (title, image_path, video_path, cook_time_min, status, notes, tags, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     input.title,
     input.image_path,
+    input.video_path ?? null,
     input.cook_time_min,
     input.status,
     input.notes,

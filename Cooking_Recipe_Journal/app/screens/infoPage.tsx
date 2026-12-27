@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { createTable, deleteRecipeById } from '@/app/db/recipes';
+import { File } from 'expo-file-system';
+import ImageView from 'react-native-image-viewing';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import {
+  createTable,
+  deleteRecipeById,
+  getAllRecipes,
+} from '@/app/db/recipes';
 
 type ParsedSections = {
   ingredients: string;
@@ -57,9 +64,31 @@ const FALLBACK_LABELS: Record<string, string> = {
   updated_at: '更新時間',
 };
 
+function RecipeVideoCard({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+  });
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>🎬 烹調影片</Text>
+      <VideoView
+        player={player}
+        style={styles.videoPlayer}
+        nativeControls
+        contentFit="contain"
+      />
+    </View>
+  );
+}
+
 export default function InfoPage() {
   const router = useRouter();
   const { data } = useLocalSearchParams<{ data?: string }>();
+
+  const [resolvedImageUri, setResolvedImageUri] = useState<string | null>(null);
+  const [resolvedVideoUri, setResolvedVideoUri] = useState<string | null>(null);
+  const [zoomVisible, setZoomVisible] = useState(false);
 
   let item: Record<string, unknown> | null = null;
   if (data) {
@@ -69,6 +98,54 @@ export default function InfoPage() {
       console.error('infoPage JSON parse error:', e);
     }
   }
+
+  const itemId = item?.id;
+  const imagePath =
+    item && typeof item.image_path === 'string' ? item.image_path : null;
+  const videoPath =
+    item && typeof item.video_path === 'string' ? item.video_path : null;
+
+  useEffect(() => {
+    if (!item) {
+      setResolvedImageUri(null);
+      setResolvedVideoUri(null);
+      return;
+    }
+
+    try {
+      createTable();
+      let dbImageUri = imagePath;
+      let dbVideoUri = videoPath;
+
+      if (itemId !== undefined && itemId !== null) {
+        const latest = getAllRecipes().find((r) => r.id === Number(itemId));
+        if (latest) {
+          if (latest.image_path) dbImageUri = latest.image_path;
+          if (latest.video_path) dbVideoUri = latest.video_path;
+        }
+      }
+
+      if (dbImageUri) {
+        const photoFile = new File(dbImageUri);
+        console.log('infoPage photo path:', dbImageUri, 'exists:', photoFile.exists);
+        setResolvedImageUri(photoFile.exists ? dbImageUri : null);
+      } else {
+        setResolvedImageUri(null);
+      }
+
+      if (dbVideoUri) {
+        const videoFile = new File(dbVideoUri);
+        console.log('infoPage video path:', dbVideoUri, 'exists:', videoFile.exists);
+        setResolvedVideoUri(videoFile.exists ? dbVideoUri : null);
+      } else {
+        setResolvedVideoUri(null);
+      }
+    } catch (e) {
+      console.log('Check media file error:', e);
+      setResolvedImageUri(imagePath);
+      setResolvedVideoUri(videoPath);
+    }
+  }, [imagePath, videoPath, itemId]);
 
   if (!item) {
     return (
@@ -83,19 +160,18 @@ export default function InfoPage() {
     );
   }
 
-  const isRecipe = 'cook_time_min' in item || 'status' in item || 'notes' in item;
+  const isRecipe =
+    'cook_time_min' in item || 'status' in item || 'notes' in item;
   const title = typeof item.title === 'string' ? item.title : '詳細資料';
-  const imagePath = typeof item.image_path === 'string' ? item.image_path : null;
   const tags = Array.isArray(item.tags) ? item.tags.map(String) : [];
   const status = item.status === 'tried' ? 'tried' : 'pending';
   const cookTimeMin =
     typeof item.cook_time_min === 'number' ? item.cook_time_min : null;
   const notesRaw = typeof item.notes === 'string' ? item.notes : '';
   const sections = parseCombinedNotes(notesRaw);
-  const itemId = item.id;
 
   const fallbackEntries = Object.entries(item).filter(
-    ([key]) => !['title', 'image_path', 'tags'].includes(key)
+    ([key]) => !['title', 'image_path', 'video_path', 'tags'].includes(key)
   );
 
   const handleDelete = () => {
@@ -137,18 +213,22 @@ export default function InfoPage() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* 頂部照片 / Placeholder */}
-        <View style={styles.heroBox}>
-          {imagePath ? (
+        {/* 頂部照片 / Placeholder（可點擊放大） */}
+        <Pressable
+          style={styles.heroBox}
+          disabled={!resolvedImageUri}
+          onPress={() => setZoomVisible(true)}
+        >
+          {resolvedImageUri ? (
             <Image
-              source={{ uri: imagePath }}
+              source={{ uri: resolvedImageUri }}
               style={styles.heroImage}
               resizeMode="cover"
             />
           ) : (
             <Text style={styles.heroEmoji}>🍳</Text>
           )}
-        </View>
+        </Pressable>
 
         {/* 標題 */}
         <Text style={styles.title}>{title}</Text>
@@ -180,6 +260,9 @@ export default function InfoPage() {
                 {cookTimeMin !== null ? `${cookTimeMin} 分鐘` : '（未填寫）'}
               </Text>
             </View>
+
+            {/* 烹調影片卡片（若有錄製） */}
+            {resolvedVideoUri && <RecipeVideoCard uri={resolvedVideoUri} />}
 
             {/* 食材卡片 */}
             {sections.ingredients !== '' && (
@@ -244,6 +327,13 @@ export default function InfoPage() {
           )}
         </View>
       </ScrollView>
+
+      <ImageView
+        images={resolvedImageUri ? [{ uri: resolvedImageUri }] : []}
+        imageIndex={0}
+        visible={zoomVisible}
+        onRequestClose={() => setZoomVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -322,6 +412,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#3D3226',
     lineHeight: 23,
+  },
+  videoPlayer: {
+    width: '100%',
+    height: 220,
+    borderRadius: 12,
+    backgroundColor: '#000',
+    marginTop: 4,
   },
   actionRow: {
     flexDirection: 'row',
