@@ -365,7 +365,7 @@ export default function InfoPage() {
               )}
             </View>
 
-            {/* 烹調時長卡片 */}
+            {/* 1. 烹調時長卡片 */}
             <View style={styles.card}>
               <Text style={styles.cardTitle}>🕒 烹調時長</Text>
               {isEditing ? (
@@ -383,74 +383,78 @@ export default function InfoPage() {
               )}
             </View>
 
-            {/* 食材卡片 */}
-            {(isEditing || sections.ingredients !== '') && (
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>食材</Text>
-                {isEditing ? (
-                  <TextInput
-                    style={[
-                      styles.cardBody,
-                      styles.inputBox,
-                      styles.multilineInput,
-                    ]}
-                    value={editIngredients}
-                    onChangeText={setEditIngredients}
-                    multiline
-                    textAlignVertical="top"
-                    placeholder="輸入食材..."
-                  />
-                ) : (
-                  <Text style={styles.cardBody}>{sections.ingredients}</Text>
-                )}
-              </View>
-            )}
+            {/* 2. 食材卡片 */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>食材</Text>
+              {isEditing ? (
+                <TextInput
+                  style={[
+                    styles.cardBody,
+                    styles.inputBox,
+                    styles.multilineInput,
+                  ]}
+                  value={editIngredients}
+                  onChangeText={setEditIngredients}
+                  multiline
+                  textAlignVertical="top"
+                  placeholder="輸入食材..."
+                />
+              ) : (
+                <Text style={styles.cardBody}>
+                  {sections.ingredients !== ''
+                    ? sections.ingredients
+                    : '（未填寫）'}
+                </Text>
+              )}
+            </View>
 
-            {/* 步驟卡片 */}
-            {(isEditing || sections.steps !== '') && (
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>步驟</Text>
-                {isEditing ? (
-                  <TextInput
-                    style={[
-                      styles.cardBody,
-                      styles.inputBox,
-                      styles.multilineInput,
-                    ]}
-                    value={editSteps}
-                    onChangeText={setEditSteps}
-                    multiline
-                    textAlignVertical="top"
-                    placeholder="輸入烹調步驟..."
-                  />
-                ) : (
-                  <Text style={styles.cardBody}>{sections.steps}</Text>
-                )}
-              </View>
-            )}
+            {/* 3. 步驟卡片 */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>步驟</Text>
+              {isEditing ? (
+                <TextInput
+                  style={[
+                    styles.cardBody,
+                    styles.inputBox,
+                    styles.multilineInput,
+                  ]}
+                  value={editSteps}
+                  onChangeText={setEditSteps}
+                  multiline
+                  textAlignVertical="top"
+                  placeholder="輸入烹調步驟..."
+                />
+              ) : (
+                <Text style={styles.cardBody}>
+                  {sections.steps !== '' ? sections.steps : '（未填寫）'}
+                </Text>
+              )}
+            </View>
 
-            {/* 個人備註卡片 */}
-            {(isEditing || sections.personalNotes !== '') && (
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>個人備註</Text>
-                {isEditing ? (
-                  <TextInput
-                    style={[
-                      styles.cardBody,
-                      styles.inputBox,
-                      styles.multilineInput,
-                    ]}
-                    value={editPersonalNotes}
-                    onChangeText={setEditPersonalNotes}
-                    multiline
-                    textAlignVertical="top"
-                    placeholder="輸入個人備註..."
-                  />
-                ) : (
-                  <Text style={styles.cardBody}>{sections.personalNotes}</Text>
-                )}
-              </View>
-            )}
+            {/* 4. 個人備註卡片 */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>個人備註</Text>
+              {isEditing ? (
+                <TextInput
+                  style={[
+                    styles.cardBody,
+                    styles.inputBox,
+                    styles.multilineInput,
+                  ]}
+                  value={editPersonalNotes}
+                  onChangeText={setEditPersonalNotes}
+                  multiline
+                  textAlignVertical="top"
+                  placeholder="輸入個人備註..."
+                />
+              ) : (
+                <Text style={styles.cardBody}>
+                  {sections.personalNotes !== ''
+                    ? sections.personalNotes
+                    : '（未填寫）'}
+                </Text>
+              )}
+            </View>
           </>
         ) : (
           /* 其他非食譜資料：自動逐列顯示 */
