@@ -15,11 +15,15 @@ export default function HomeScreen() {
   const [selectedTag, setSelectedTag] = useState('全部');
   const [selectedStatus, setSelectedStatus] = useState<RecipeStatus>('all');
 
+  const loadRecipes = useCallback(() => {
+    createTable();
+    setRecipes(getAllRecipes());
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      createTable();
-      setRecipes(getAllRecipes());
-    }, [])
+      loadRecipes();
+    }, [loadRecipes])
   );
 
   useEffect(() => {
@@ -28,9 +32,6 @@ export default function HomeScreen() {
       setSelectedStatus(status);
     }
   }, [status]);
-
-
-
 
   const filteredRecipes = recipes.filter((item) => {
     const matchKeyword =
@@ -64,7 +65,7 @@ export default function HomeScreen() {
         setSelectedStatus={setSelectedStatus}
       />
 
-      <RecipeList data={filteredRecipes} />
+      <RecipeList data={filteredRecipes} onStatusChanged={loadRecipes} />
     </SafeAreaView>
   );
 }

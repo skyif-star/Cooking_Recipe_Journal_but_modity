@@ -1,13 +1,28 @@
 import React, { useCallback, useState } from 'react';
-import {View,Text,TextInput,Pressable,FlatList,Alert,StyleSheet} from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  FlatList,
+  Alert,
+  StyleSheet,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import {createTable,getAllTags,addTag,renameTag,deleteTag,countRecipesByTag,} from '@/app/db/recipes';
+import {
+  createTable,
+  getAllTags,
+  addTag,
+  renameTag,
+  deleteTag,
+  countRecipesByTag,
+} from '@/app/db/recipes';
 
-export default function EditTypes() {
+export default function EditTags() {
   const router = useRouter();
   const [tags, setTags] = useState<string[]>([]);
-  const [newTag, setNewTag] = useState('');
+  const [query, setQuery] = useState('');
   const [editingTag, setEditingTag] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState('');
 
@@ -16,66 +31,91 @@ export default function EditTypes() {
     setTags(getAllTags());
   }, []);
 
-  useFocusEffect(loadTags);
+  useFocusEffect(
+    useCallback(() => {
+      loadTags();
+    }, [loadTags])
+  );
 
-  // 新增標籤
+  const trimmed = query.trim();
+  const lowerQuery = trimmed.toLowerCase();
+
+  // 篩選完全符合或包含關鍵字（相近）的標籤
+  const filteredTags = trimmed
+    ? tags.filter((t) => t.toLowerCase().includes(lowerQuery))
+    : tags;
+
+  // 是否已有「完全一致」的標籤（沒有才顯示新增按鈕）
+  const hasExactMatch =
+    trimmed.length > 0 &&
+    tags.some((t) => t.trim().toLowerCase() === lowerQuery);
+
+  const showAddButton = trimmed.length > 0 && !hasExactMatch;
+
   const handleAdd = () => {
-    const trimmed = newTag.trim();
-    if (!trimmed) {
-      Alert.alert('提醒', '請輸入標籤名稱。');
-      return;
+    if (!trimmed) return;
+    try {
+      addTag(trimmed);
+      setQuery('');
+      loadTags();
+    } catch (e) {
+      Alert.alert('新增失敗', String(e));
     }
-    if (tags.includes(trimmed)) {
-      Alert.alert('重複標籤', `「${trimmed}」已經存在了。`);
-      return;
-    }
-    addTag(trimmed);
-    setNewTag('');
-    loadTags();
   };
 
-  // 開始編輯
   const startEdit = (tag: string) => {
     setEditingTag(tag);
     setEditingValue(tag);
   };
 
-  // 儲存改名
   const handleSaveEdit = () => {
-    const trimmed = editingValue.trim();
-    if (!trimmed) {
+    const nextName = editingValue.trim();
+    if (!editingTag) return;
+    if (!nextName) {
       Alert.alert('提醒', '標籤名稱不能空白。');
       return;
     }
-    if (trimmed !== editingTag && tags.includes(trimmed)) {
-      Alert.alert('重複標籤', `「${trimmed}」已經存在了。`);
+    if (
+      nextName !== editingTag &&
+      tags.some((t) => t.toLowerCase() === nextName.toLowerCase())
+    ) {
+      Alert.alert('重複標籤', `「${nextName}」已經存在了。`);
       return;
     }
-    if (editingTag && trimmed !== editingTag) {
-      renameTag(editingTag, trimmed);
+
+    try {
+      renameTag(editingTag, nextName);
+      setEditingTag(null);
+      setEditingValue('');
       loadTags();
+    } catch (e) {
+      Alert.alert('修改失敗', String(e));
     }
-    setEditingTag(null);
-    setEditingValue('');
   };
 
-  // 刪除標籤（若該標籤下已有食譜，跳出筆數警告確認）
   const handleDelete = (tag: string) => {
-    const count = countRecipesByTag(tag);
-
+    const usedCount = countRecipesByTag(tag);
     const message =
-      count > 0
-        ? `「${tag}」目前有 ${count} 道食譜使用中。\n刪除後會從這些食譜中移除此標籤，確定要刪除嗎？`
+      usedCount > 0
+        ? `目前有 ${usedCount} 道食譜正在使用「${tag}」，刪除後會一併從這些食譜中移除。確定要刪除嗎？`
         : `確定要刪除「${tag}」嗎？`;
 
-    Alert.alert(count > 0 ? '⚠️ 標籤尚有資料' : '刪除標籤', message, [
+    Alert.alert('刪除標籤', message, [
       { text: '取消', style: 'cancel' },
       {
-        text: '確定刪除',
+        text: '刪除',
         style: 'destructive',
         onPress: () => {
-          deleteTag(tag);
-          loadTags();
+          try {
+            deleteTag(tag);
+            if (editingTag === tag) {
+              setEditingTag(null);
+              setEditingValue('');
+            }
+            loadTags();
+          } catch (e) {
+            Alert.alert('刪除失敗', String(e));
+          }
         },
       },
     ]);
@@ -83,6 +123,7 @@ export default function EditTypes() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      {/* 標題列 */}
       <View style={styles.header}>
         <Text style={styles.pageTitle}>標籤管理</Text>
         <Pressable onPress={() => router.back()}>
@@ -90,68 +131,101 @@ export default function EditTypes() {
         </Pressable>
       </View>
 
-      {/* 新增標籤輸入區 */}
-      <View style={styles.addRow}>
-        <TextInput
-          style={styles.input}
-          placeholder="輸入新標籤（例如：日式）"
-          placeholderTextColor="#9B8F82"
-          value={newTag}
-          onChangeText={setNewTag}
-          onSubmitEditing={handleAdd}
-          returnKeyType="done"
-        />
-        <Pressable style={styles.addBtn} onPress={handleAdd}>
-          <Text style={styles.addBtnText}>新增</Text>
-        </Pressable>
+      {/* 智慧搜尋列（無完全符合時自動顯示新增按鈕） */}
+      <View style={styles.searchSection}>
+        <View style={styles.searchBox}>
+          <Text style={styles.searchIcon}>🔍</Text>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="搜尋或輸入新標籤..."
+            placeholderTextColor="#9B8F82"
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (showAddButton) handleAdd();
+            }}
+          />
+          {query.length > 0 && (
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={8}
+              style={styles.clearBtn}
+            >
+              <Text style={styles.clearText}>✕</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {showAddButton && (
+          <Pressable style={styles.addBanner} onPress={handleAdd}>
+            <Text style={styles.addBannerText}>＋ 新增標籤「{trimmed}」</Text>
+          </Pressable>
+        )}
+
+        <Text style={styles.countHint}>
+          {trimmed
+            ? `符合 ${filteredTags.length} 個標籤（共 ${tags.length} 個）`
+            : `共 ${tags.length} 個標籤`}
+        </Text>
       </View>
 
-      {/* 標籤列表（含食譜數量） */}
+      {/* 標籤列表 */}
       <FlatList
-        data={tags}
+        data={filteredTags}
         keyExtractor={(item) => item}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>目前沒有任何標籤</Text>}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>
+              {trimmed
+                ? `找不到「${trimmed}」，點上方按鈕即可新增`
+                : '目前還沒有任何標籤，在上方輸入即可新增'}
+            </Text>
+          </View>
+        }
         renderItem={({ item }) => {
           const isEditing = editingTag === item;
           const usedCount = countRecipesByTag(item);
 
           return (
-            <View style={styles.tagCard}>
+            <View style={styles.card}>
               {isEditing ? (
-                <TextInput
-                  style={styles.editInput}
-                  value={editingValue}
-                  onChangeText={setEditingValue}
-                  autoFocus
-                />
-              ) : (
-                <View style={styles.tagInfo}>
-                  <Text style={styles.tagName}>🏷️ {item}</Text>
-                  <Text style={styles.tagCount}>{usedCount} 道食譜</Text>
+                <View style={styles.editRow}>
+                  <TextInput
+                    style={styles.editInput}
+                    value={editingValue}
+                    onChangeText={setEditingValue}
+                    autoFocus
+                    placeholderTextColor="#9B8F82"
+                  />
+                  <Pressable style={styles.saveMiniBtn} onPress={handleSaveEdit}>
+                    <Text style={styles.saveMiniText}>儲存</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.cancelMiniBtn}
+                    onPress={() => {
+                      setEditingTag(null);
+                      setEditingValue('');
+                    }}
+                  >
+                    <Text style={styles.cancelMiniText}>取消</Text>
+                  </Pressable>
                 </View>
-              )}
+              ) : (
+                <View style={styles.itemRow}>
+                  <View style={styles.itemInfo}>
+                    <Text style={styles.tagName}>{item}</Text>
+                    <Text style={styles.usageBadge}>{usedCount} 道食譜</Text>
+                  </View>
 
-              <View style={styles.btnGroup}>
-                {isEditing ? (
-                  <>
-                    <Pressable style={styles.saveBtn} onPress={handleSaveEdit}>
-                      <Text style={styles.saveBtnText}>儲存</Text>
-                    </Pressable>
-                    <Pressable
-                      style={styles.cancelBtn}
-                      onPress={() => setEditingTag(null)}
-                    >
-                      <Text style={styles.cancelBtnText}>取消</Text>
-                    </Pressable>
-                  </>
-                ) : (
-                  <>
+                  <View style={styles.actionRow}>
                     <Pressable
                       style={styles.editBtn}
                       onPress={() => startEdit(item)}
                     >
-                      <Text style={styles.editBtnText}>編輯</Text>
+                      <Text style={styles.editBtnText}>改名</Text>
                     </Pressable>
                     <Pressable
                       style={styles.deleteBtn}
@@ -159,9 +233,9 @@ export default function EditTypes() {
                     >
                       <Text style={styles.deleteBtnText}>刪除</Text>
                     </Pressable>
-                  </>
-                )}
-              </View>
+                  </View>
+                </View>
+              )}
             </View>
           );
         }}
@@ -174,140 +248,184 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#F5EFE6',
-    paddingHorizontal: 16,
-    paddingTop: 12,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  pageTitle: { 
-    fontSize: 22, 
-    fontWeight: '700', 
-    color: '#3D3226' 
-  },
-  backText: {
-  fontSize: 15, 
-  color: '#7A6F63', 
-  fontWeight: '600' 
-  },
-  addRow: { 
-  flexDirection: 'row', 
-  gap: 10, 
-  marginBottom: 16 
-  },
-  input: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E8E0D5',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 15,
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: '700',
     color: '#3D3226',
   },
-  addBtn: {
+  backText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#5C5044',
+  },
+  searchSection: {
+    paddingHorizontal: 16,
+    gap: 10,
+    marginBottom: 8,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E8E0D5',
+    paddingHorizontal: 12,
+    height: 46,
+  },
+  searchIcon: {
+    fontSize: 15,
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#3D3226',
+    paddingVertical: 0,
+  },
+  clearBtn: {
+    paddingLeft: 8,
+  },
+  clearText: {
+    fontSize: 14,
+    color: '#9B8F82',
+    fontWeight: '600',
+  },
+  addBanner: {
     backgroundColor: '#F4B88A',
     borderRadius: 12,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    alignItems: 'center',
   },
-  addBtnText: { 
-  color: '#3D3226', 
-  fontWeight: '700', 
-  fontSize: 15 
+  addBannerText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#3D3226',
   },
-  list: { 
-  gap: 10, 
-  paddingBottom: 24 
+  countHint: {
+    fontSize: 12,
+    color: '#8E8377',
+    paddingHorizontal: 2,
   },
-  tagCard: {
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 28,
+    gap: 10,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E8E0D5',
+    padding: 12,
+  },
+  itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    gap: 10,
+  },
+  itemInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
-  tagInfo: { 
-    flex: 1, 
-    gap: 2 
-  },
   tagName: {
-    fontSize: 16, 
-    color: '#3D3226', 
-    fontWeight: '600'
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#3D3226',
   },
-  tagCount: { 
-  fontSize: 12, 
-  color: '#8E8377' 
+  usageBadge: {
+    fontSize: 12,
+    color: '#3B6E47',
+    backgroundColor: '#E8F3E8',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  editBtn: {
+    backgroundColor: '#FBEAD4',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  editBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#5C5044',
+  },
+  deleteBtn: {
+    backgroundColor: '#FBE4E4',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  deleteBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#B42318',
+  },
+  editRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   editInput: {
     flex: 1,
+    backgroundColor: '#F5EFE6',
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E8E0D5',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     fontSize: 15,
     color: '#3D3226',
   },
-  btnGroup: { 
-  flexDirection: 'row', 
-  gap: 6 
-  },
-  editBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#E8F3E8',
-  },
-  editBtnText: { 
-    color: '#3B6E47', 
-    fontSize: 13, 
-    fontWeight: '600' 
-  },
-  saveBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+  saveMiniBtn: {
     backgroundColor: '#16A34A',
-  },
-  saveBtnText: { 
-    color: '#FFFFFF', 
-    fontSize: 13, 
-    fontWeight: '600' 
-  },
-  cancelBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#E5E7EB',
   },
-  cancelBtnText: { 
-    color: '#374151', 
-    fontSize: 13, 
-    fontWeight: '600' 
+  saveMiniText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
-  deleteBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  cancelMiniBtn: {
+    backgroundColor: '#E8E0D5',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#FEE2E2',
   },
-  deleteBtnText: { 
-    color: '#B91C1C', 
-    fontSize: 13, 
-    fontWeight: '600' 
+  cancelMiniText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#5C5044',
   },
-  empty: { 
-    textAlign: 'center', 
-    color: '#8E8377', 
-    marginTop: 40 
+  emptyBox: {
+    paddingVertical: 40,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#8E8377',
+    textAlign: 'center',
   },
 });

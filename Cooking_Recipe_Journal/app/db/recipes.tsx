@@ -107,6 +107,19 @@ export const addRecipe = (input: {
   );
 };
 
+export const updateRecipeStatus = (
+  id: number,
+  status: 'pending' | 'tried'
+) => {
+  const now = new Date().toISOString();
+  return getDb().runSync(
+    'UPDATE recipes SET status = ?, updated_at = ? WHERE id = ?',
+    status,
+    now,
+    id
+  );
+};
+
 export const deleteRecipeById = (id: number) => {
   return getDb().runSync('DELETE FROM recipes WHERE id = ?', id);
 };
@@ -120,7 +133,7 @@ export const clearRecipes = () => {
 
 export const getAllTags = (): string[] => {
   const rows = getDb().getAllSync<{ name: string }>(
-    'SELECT name FROM tags ORDER BY id ASC'
+    'SELECT name FROM tags ORDER BY id DESC'
   );
   return rows.map((r) => r.name);
 };
@@ -150,6 +163,28 @@ export const renameTag = (oldName: string, newName: string) => {
   }
 };
 
+export const updateRecipe = (
+  id: number,
+  fields: {
+    title: string;
+    cook_time_min: number | null;
+    notes: string;
+  }
+) => {
+  const now = new Date().toISOString();
+  return getDb().runSync(
+    `UPDATE recipes
+     SET title = ?, cook_time_min = ?, notes = ?, updated_at = ?
+     WHERE id = ?`,
+    fields.title,
+    fields.cook_time_min ?? 0,
+    fields.notes,
+    now,
+    id
+  );
+};
+
+
 export const deleteTag = (tagName: string) => {
   const db = getDb();
   db.runSync('DELETE FROM tags WHERE name = ?', tagName);
@@ -165,6 +200,10 @@ export const deleteTag = (tagName: string) => {
     }
   }
 };
+
+
+
+
 
 export default function RecipesDb() {
   return null;

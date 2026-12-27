@@ -21,6 +21,8 @@ import {
   getAllTags,
 } from '@/app/db/recipes';
 
+
+
 function VideoThumb({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;

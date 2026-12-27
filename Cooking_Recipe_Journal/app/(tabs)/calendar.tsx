@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   View,
   Text,
   Image,
@@ -46,11 +47,14 @@ export default function CalendarScreen() {
   const router = useRouter();
   const [selectedDate, setSelectedDate] = useState(toLocalDateKey(new Date()));
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useFocusEffect(
     useCallback(() => {
       createTable();
-      setRecipes(getAllRecipes());
+      // 只顯示已完成（已嘗試）的食譜
+      setRecipes(getAllRecipes().filter((r) => r.status === 'tried'));
     }, [])
   );
 
@@ -67,6 +71,49 @@ export default function CalendarScreen() {
   }, [recipes]);
 
   const dayRecipes = recipesByDate[selectedDate] ?? [];
+  const selectedPhotos = useMemo(
+    () =>
+      dayRecipes
+        .map((r) => r.image_path)
+        .filter((uri): uri is string => !!uri),
+    [dayRecipes]
+  );
+
+  // 切換日期時歸零；若當天有 2 張以上照片，每停留 5 秒淡入淡出切換下一張
+  useEffect(() => {
+    setPhotoIndex(0);
+    fadeAnim.setValue(1);
+
+    if (selectedPhotos.length <= 1) return;
+
+    let cancelled = false;
+    const interval = setInterval(() => {
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 400,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (!finished || cancelled) return;
+        setPhotoIndex((prev) => (prev + 1) % selectedPhotos.length);
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 400,
+          useNativeDriver: true,
+        }).start();
+      });
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      fadeAnim.stopAnimation();
+    };
+  }, [selectedDate, selectedPhotos.length, fadeAnim]);
+
+  const activePhotoUri =
+    selectedPhotos.length > 0
+      ? selectedPhotos[photoIndex % selectedPhotos.length]
+      : null;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -82,9 +129,9 @@ export default function CalendarScreen() {
           dayComponent={({ date, state }) => {
             if (!date) return null;
             const list = recipesByDate[date.dateString] ?? [];
-            const photoItem = list.find((r) => !!r.image_path);
             const isSelected = date.dateString === selectedDate;
             const isDisabled = state === 'disabled';
+            const showPhoto = isSelected && !!activePhotoUri;
 
             return (
               <TouchableOpacity
@@ -92,30 +139,29 @@ export default function CalendarScreen() {
                 onPress={() => setSelectedDate(date.dateString)}
                 style={[styles.dayCell, isSelected && styles.dayCellSelected]}
               >
-                {photoItem?.image_path ? (
-                  <Image
-                    source={{ uri: photoItem.image_path }}
-                    style={styles.dayThumb}
-                  />
+                {showPhoto ? (
+                  <>
+                    <Animated.Image
+                      source={{ uri: activePhotoUri }}
+                      style={[styles.dayThumb, { opacity: fadeAnim }]}
+                    />
+                    <View style={styles.thumbBadge}>
+                      <Text style={styles.thumbBadgeText}>{date.day}</Text>
+                    </View>
+                  </>
                 ) : (
-                  <Text
-                    style={[
-                      styles.dayText,
-                      isDisabled && styles.dayTextDisabled,
-                      isSelected && styles.dayTextSelected,
-                    ]}
-                  >
-                    {date.day}
-                  </Text>
-                )}
-
-                {list.length > 0 && !photoItem?.image_path && (
-                  <View style={styles.dayDot} />
-                )}
-                {photoItem?.image_path && (
-                  <View style={styles.thumbBadge}>
-                    <Text style={styles.thumbBadgeText}>{date.day}</Text>
-                  </View>
+                  <>
+                    <Text
+                      style={[
+                        styles.dayText,
+                        isDisabled && styles.dayTextDisabled,
+                        isSelected && styles.dayTextSelected,
+                      ]}
+                    >
+                      {date.day}
+                    </Text>
+                    {list.length > 0 && <View style={styles.dayDot} />}
+                  </>
                 )}
               </TouchableOpacity>
             );
@@ -132,7 +178,7 @@ export default function CalendarScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>
-        {selectedDate}（{dayRecipes.length} 筆回憶）
+        {selectedDate}（{dayRecipes.length} 筆已完成）
       </Text>
 
       <FlatList
@@ -142,7 +188,7 @@ export default function CalendarScreen() {
         columnWrapperStyle={styles.gridRow}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
-          <Text style={styles.empty}>這一天沒有煮過食譜的紀錄</Text>
+          <Text style={styles.empty}>這一天沒有已完成的食譜紀錄</Text>
         }
         renderItem={({ item }) => (
           <TouchableOpacity
@@ -171,8 +217,7 @@ export default function CalendarScreen() {
                 {item.title}
               </Text>
               <Text style={styles.cardMeta}>
-                {item.status === 'tried' ? '已嘗試' : '待嘗試'} ·{' '}
-                {item.cook_time_min} 分鐘
+                已嘗試 · {item.cook_time_min} 分鐘
               </Text>
             </View>
           </TouchableOpacity>
@@ -214,7 +259,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   dayCellSelected: {
-    backgroundColor: '#F4B88A',
+    backgroundColor: 'transparent',
     borderWidth: 2,
     borderColor: '#B45A2B',
   },
@@ -227,12 +272,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    backgroundColor: 'rgba(180, 91, 43, 0.52)',
     alignItems: 'center',
   },
   thumbBadgeText: {
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#FFFFFF',
   },
   dayText: {
@@ -247,10 +292,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dayDot: {
-    width: 5,
-    height: 5,
+    width: 6,
+    height: 6,
     borderRadius: 3,
-    backgroundColor: '#3B6E47',
+    backgroundColor: '#34b42b',
     marginTop: 2,
   },
   sectionTitle: {
