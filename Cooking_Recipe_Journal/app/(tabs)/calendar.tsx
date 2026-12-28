@@ -1,17 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Alert,
   View,
   Text,
   Image,
   FlatList,
   TouchableOpacity,
+  Pressable,
+  Modal,
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Calendar, type DateData } from 'react-native-calendars';
-import { createTable, getAllRecipes, type Recipe } from '@/app/db/recipes';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  addRecipeActivity,
+  createTable,
+  deleteRecipeActivity,
+  getAllRecipeActivities,
+  getAllRecipes,
+  syncCompletedRecipeActivities,
+  type Recipe,
+  type RecipeActivity,
+} from '@/app/db/recipes';
 
 const toLocalDateKey = (date: Date) => {
   const y = date.getFullYear();
@@ -20,63 +33,76 @@ const toLocalDateKey = (date: Date) => {
   return `${y}-${m}-${d}`;
 };
 
-// 優先從拍照檔名 recipe_<timestamp>.jpg 取拍照日期，否則退回 created_at
-const getRecipeDateKey = (recipe: Recipe): string => {
-  if (recipe.image_path) {
-    const match = recipe.image_path.match(/recipe_(\d+)\.jpg/i);
-    if (match) {
-      const ts = Number(match[1]);
-      if (!Number.isNaN(ts)) {
-        return toLocalDateKey(new Date(ts));
-      }
-    }
-  }
+function ActivityCount({ count }: { count: number }) {
+  const pulse = useRef(new Animated.Value(1)).current;
 
-  if (recipe.created_at) {
-    const d = new Date(recipe.created_at);
-    if (!Number.isNaN(d.getTime())) {
-      return toLocalDateKey(d);
-    }
-    return recipe.created_at.slice(0, 10);
-  }
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1.18,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulse]);
 
-  return '';
-};
+  return (
+    <Animated.View
+      style={[styles.activityCount, { transform: [{ scale: pulse }] }]}
+    >
+      <Ionicons name="restaurant" size={9} color="#FFFFFF" />
+      <Text style={styles.activityCountText}>{count}</Text>
+    </Animated.View>
+  );
+}
 
 export default function CalendarScreen() {
   const router = useRouter();
   const [selectedDate, setSelectedDate] = useState(toLocalDateKey(new Date()));
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [activities, setActivities] = useState<RecipeActivity[]>([]);
+  const [showAddActivity, setShowAddActivity] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  const refreshCalendar = useCallback(() => {
+    setRecipes(getAllRecipes());
+    setActivities(getAllRecipeActivities());
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       createTable();
-      // 只顯示已完成（已嘗試）的食譜
-      setRecipes(getAllRecipes().filter((r) => r.status === 'tried'));
-    }, [])
+      syncCompletedRecipeActivities();
+      refreshCalendar();
+    }, [refreshCalendar])
   );
 
-  // 依日期分組
-  const recipesByDate = useMemo(() => {
-    const map: Record<string, Recipe[]> = {};
-    for (const r of recipes) {
-      const key = getRecipeDateKey(r);
-      if (!key) continue;
-      if (!map[key]) map[key] = [];
-      map[key].push(r);
+  const activitiesByDate = useMemo(() => {
+    const map: Record<string, RecipeActivity[]> = {};
+    for (const activity of activities) {
+      if (!map[activity.activity_date]) map[activity.activity_date] = [];
+      map[activity.activity_date].push(activity);
     }
     return map;
-  }, [recipes]);
+  }, [activities]);
 
-  const dayRecipes = recipesByDate[selectedDate] ?? [];
+  const dayActivities = activitiesByDate[selectedDate] ?? [];
   const selectedPhotos = useMemo(
     () =>
-      dayRecipes
-        .map((r) => r.image_path)
+      dayActivities
+        .map((activity) => activity.recipe.image_path)
         .filter((uri): uri is string => !!uri),
-    [dayRecipes]
+    [dayActivities]
   );
 
   // 切換日期時歸零；若當天有 2 張以上照片，每停留 5 秒淡入淡出切換下一張
@@ -108,17 +134,45 @@ export default function CalendarScreen() {
       clearInterval(interval);
       fadeAnim.stopAnimation();
     };
-  }, [selectedDate, selectedPhotos.length, fadeAnim]);
+  }, [selectedDate, selectedPhotos, fadeAnim]);
 
   const activePhotoUri =
     selectedPhotos.length > 0
       ? selectedPhotos[photoIndex % selectedPhotos.length]
       : null;
 
+  const handleAddActivity = (recipe: Recipe) => {
+    addRecipeActivity(recipe.id, selectedDate);
+    refreshCalendar();
+    setShowAddActivity(false);
+  };
+
+  const handleDeleteActivity = (activityId: number) => {
+    Alert.alert('刪除活動', '確定刪除這筆日曆活動？', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '刪除',
+        style: 'destructive',
+        onPress: () => {
+          deleteRecipeActivity(activityId);
+          refreshCalendar();
+        },
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.pageTitle}>日曆回顧</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowAddActivity(true)}
+          style={styles.addButton}
+        >
+          <Ionicons name="add" size={20} color="#FFFFFF" />
+          <Text style={styles.addButtonText}>新增活動</Text>
+        </Pressable>
       </View>
 
       <View style={styles.calendarWrap}>
@@ -128,7 +182,7 @@ export default function CalendarScreen() {
           enableSwipeMonths
           dayComponent={({ date, state }) => {
             if (!date) return null;
-            const list = recipesByDate[date.dateString] ?? [];
+            const list = activitiesByDate[date.dateString] ?? [];
             const isSelected = date.dateString === selectedDate;
             const isDisabled = state === 'disabled';
             const showPhoto = isSelected && !!activePhotoUri;
@@ -140,7 +194,7 @@ export default function CalendarScreen() {
                 style={[styles.dayCell, isSelected && styles.dayCellSelected]}
               >
                 {showPhoto ? (
-                  <>
+                  <View style={styles.photoClip}>
                     <Animated.Image
                       source={{ uri: activePhotoUri }}
                       style={[styles.dayThumb, { opacity: fadeAnim }]}
@@ -148,7 +202,8 @@ export default function CalendarScreen() {
                     <View style={styles.thumbBadge}>
                       <Text style={styles.thumbBadgeText}>{date.day}</Text>
                     </View>
-                  </>
+                    <View style={styles.photoDayDot} />
+                  </View>
                 ) : (
                   <>
                     <Text
@@ -163,6 +218,7 @@ export default function CalendarScreen() {
                     {list.length > 0 && <View style={styles.dayDot} />}
                   </>
                 )}
+                {list.length > 1 && <ActivityCount count={list.length} />}
               </TouchableOpacity>
             );
           }}
@@ -178,51 +234,121 @@ export default function CalendarScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>
-        {selectedDate}（{dayRecipes.length} 筆已完成）
+        {selectedDate}（{dayActivities.length} 項活動）
       </Text>
 
       <FlatList
-        data={dayRecipes}
+        data={dayActivities}
         numColumns={2}
         keyExtractor={(item) => String(item.id)}
         columnWrapperStyle={styles.gridRow}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
-          <Text style={styles.empty}>這一天沒有已完成的食譜紀錄</Text>
+          <Text style={styles.empty}>這一天沒有活動，按「新增活動」記錄食譜。</Text>
         }
         renderItem={({ item }) => (
-          <TouchableOpacity
-            activeOpacity={0.75}
-            style={styles.photoCard}
-            onPress={() =>
-              router.push({
-                pathname: '/screens/infoPage',
-                params: { data: JSON.stringify(item) },
-              })
-            }
-          >
-            {item.image_path ? (
-              <Image
-                source={{ uri: item.image_path }}
-                style={styles.cardImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={styles.cardPlaceholder}>
-                <Text style={styles.placeholderEmoji}>🍳</Text>
+          <View style={styles.photoCard}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() =>
+                router.push({
+                  pathname: '/screens/infoPage',
+                  params: { data: JSON.stringify(item.recipe) },
+                })
+              }
+            >
+              {item.recipe.image_path ? (
+                <Image
+                  source={{ uri: item.recipe.image_path }}
+                  style={styles.cardImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={styles.cardPlaceholder}>
+                  <Text style={styles.placeholderEmoji}>🍳</Text>
+                </View>
+              )}
+              <View style={styles.cardInfo}>
+                <Text style={styles.cardTitle} numberOfLines={1}>
+                  {item.recipe.title}
+                </Text>
+                <Text style={styles.cardMeta}>
+                  已完成 · {item.recipe.cook_time_min} 分鐘
+                </Text>
               </View>
-            )}
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardTitle} numberOfLines={1}>
-                {item.title}
-              </Text>
-              <Text style={styles.cardMeta}>
-                已嘗試 · {item.cook_time_min} 分鐘
-              </Text>
+            </TouchableOpacity>
+            <View style={styles.activityActions}>
+              <Text style={styles.activityDate}>{item.activity_date}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="刪除活動"
+                onPress={() => handleDeleteActivity(item.id)}
+                hitSlop={8}
+              >
+                <Ionicons name="trash-outline" size={17} color="#9B5B4D" />
+              </Pressable>
             </View>
-          </TouchableOpacity>
+          </View>
         )}
       />
+
+      <Modal
+        visible={showAddActivity}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowAddActivity(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalPanel}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>新增活動</Text>
+                <Text style={styles.modalDate}>{selectedDate}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="關閉"
+                onPress={() => setShowAddActivity(false)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={26} color="#5C5044" />
+              </Pressable>
+            </View>
+            <FlatList
+              data={recipes}
+              keyExtractor={(item) => String(item.id)}
+              ListEmptyComponent={
+                <Text style={styles.empty}>請先新增食譜，才可以記錄活動。</Text>
+              }
+              renderItem={({ item }) => (
+                <Pressable
+                  style={styles.recipeOption}
+                  onPress={() => handleAddActivity(item)}
+                >
+                  {item.image_path ? (
+                    <Image
+                      source={{ uri: item.image_path }}
+                      style={styles.recipeOptionImage}
+                    />
+                  ) : (
+                    <View style={styles.recipeOptionPlaceholder}>
+                      <Text>🍳</Text>
+                    </View>
+                  )}
+                  <View style={styles.recipeOptionInfo}>
+                    <Text style={styles.recipeOptionTitle}>{item.title}</Text>
+                    <Text style={styles.recipeOptionMeta}>
+                      {item.status === 'tried' ? '已完成' : '未嘗試'} ·{' '}
+                      {item.cook_time_min} 分鐘
+                    </Text>
+                  </View>
+                  <Ionicons name="add-circle-outline" size={22} color="#B45A2B" />
+                </Pressable>
+              )}
+            />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -236,11 +362,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   pageTitle: {
     fontSize: 22,
     fontWeight: '700',
     color: '#3D3226',
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: '#B45A2B',
+  },
+  addButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   calendarWrap: {
     paddingHorizontal: 16,
@@ -256,7 +399,25 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+  },
+  activityCount: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    minWidth: 18,
+    height: 15,
+    paddingHorizontal: 3,
+    borderRadius: 8,
+    backgroundColor: '#B45A2B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  activityCountText: {
+    color: '#FFFFFF',
+    fontSize: 8,
+    fontWeight: '700',
   },
   dayCellSelected: {
     backgroundColor: 'transparent',
@@ -266,6 +427,12 @@ const styles = StyleSheet.create({
   dayThumb: {
     width: '100%',
     height: '100%',
+  },
+  photoClip: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 19,
+    overflow: 'hidden',
   },
   thumbBadge: {
     position: 'absolute',
@@ -297,6 +464,14 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: '#34b42b',
     marginTop: 2,
+  },
+  photoDayDot: {
+    position: 'absolute',
+    bottom: 3,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#34b42b',
   },
   sectionTitle: {
     fontSize: 15,
@@ -347,6 +522,83 @@ const styles = StyleSheet.create({
   cardMeta: {
     fontSize: 12,
     color: '#7A6F63',
+  },
+  activityActions: {
+    paddingHorizontal: 10,
+    paddingBottom: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  activityDate: {
+    fontSize: 11,
+    color: '#8E8377',
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  },
+  modalPanel: {
+    maxHeight: '78%',
+    minHeight: '45%',
+    paddingTop: 18,
+    paddingHorizontal: 18,
+    paddingBottom: 24,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    backgroundColor: '#F5EFE6',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  modalTitle: {
+    color: '#3D3226',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  modalDate: {
+    marginTop: 2,
+    color: '#8E8377',
+    fontSize: 13,
+  },
+  recipeOption: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#DED4C8',
+  },
+  recipeOptionImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+  },
+  recipeOptionPlaceholder: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FBEAD4',
+  },
+  recipeOptionInfo: {
+    flex: 1,
+  },
+  recipeOptionTitle: {
+    color: '#3D3226',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  recipeOptionMeta: {
+    marginTop: 3,
+    color: '#8E8377',
+    fontSize: 12,
   },
   empty: {
     textAlign: 'center',

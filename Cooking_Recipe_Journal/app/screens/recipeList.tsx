@@ -6,9 +6,9 @@ import {
   TouchableOpacity,
   Pressable,
   StyleSheet,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Image } from '@/components/ui/image';
 import { updateRecipeStatus, type Recipe } from '@/app/db/recipes';
 
 type RecipeListProps = {
@@ -61,8 +61,6 @@ export default function RecipeList({ data, onStatusChanged }: RecipeListProps) {
                 {item.image_path ? (
                   <Image
                     source={{ uri: item.image_path }}
-                    alt={item.title}
-                    size="none"
                     style={styles.photo}
                     resizeMode="cover"
                   />

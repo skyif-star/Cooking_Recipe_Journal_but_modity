@@ -9,7 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import {
   createTable,
   getAllTags,
@@ -123,6 +123,7 @@ export default function EditTags() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      <Stack.Screen options={{ title: '標籤管理' }} />
       {/* 標題列 */}
       <View style={styles.header}>
         <Text style={styles.pageTitle}>標籤管理</Text>

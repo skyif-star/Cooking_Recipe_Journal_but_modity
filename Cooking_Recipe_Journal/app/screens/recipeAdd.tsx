@@ -10,9 +10,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Directory, File, Paths } from 'expo-file-system';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import {
   addRecipe,
@@ -20,6 +19,10 @@ import {
   createTable,
   getAllTags,
 } from '@/app/db/recipes';
+import {
+  copyMediaPermanently,
+  deleteMediaPermanently,
+} from '@/utils/media';
 
 
 
@@ -38,32 +41,6 @@ function VideoThumb({ uri }: { uri: string }) {
   );
 }
 
-const copyMediaPermanently = async (
-  tempUri: string,
-  type: 'photo' | 'video'
-): Promise<string> => {
-  try {
-    const folderName = type === 'video' ? 'recipe_videos' : 'recipe_photos';
-    const ext = type === 'video' ? 'mp4' : 'jpg';
-    const targetDir = new Directory(Paths.document, folderName);
-
-    if (!targetDir.exists) {
-      targetDir.create({ intermediates: true });
-    }
-
-    const fileName = `recipe_${Date.now()}.${ext}`;
-    const source = new File(tempUri);
-    const destination = new File(targetDir, fileName);
-
-    await source.copy(destination);
-    console.log('Saved media permanently:', destination.uri);
-    return destination.uri;
-  } catch (e) {
-    console.log('Copy media error:', e);
-    return tempUri;
-  }
-};
-
 export default function RecipeAdd() {
   const router = useRouter();
 
@@ -71,7 +48,7 @@ export default function RecipeAdd() {
   const [ingredients, setIngredients] = useState('');
   const [steps, setSteps] = useState('');
   const [cookTime, setCookTime] = useState('');
-  const [notes, setNotes] = useState('');
+  const [personalNotes, setPersonalNotes] = useState('');
   const [status, setStatus] = useState<'pending' | 'tried'>('pending');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
@@ -96,16 +73,11 @@ export default function RecipeAdd() {
     );
   };
 
-  const handleAssetPicked = async (asset: ImagePicker.ImagePickerAsset) => {
-    const isVideo = asset.type === 'video';
-    const savedUri = await copyMediaPermanently(
-      asset.uri,
-      isVideo ? 'video' : 'photo'
-    );
-    if (isVideo) {
-      setVideoUri(savedUri);
+  const handleAssetPicked = (asset: ImagePicker.ImagePickerAsset) => {
+    if (asset.type === 'video') {
+      setVideoUri(asset.uri);
     } else {
-      setImageUri(savedUri);
+      setImageUri(asset.uri);
     }
   };
 
@@ -171,47 +143,61 @@ export default function RecipeAdd() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!title.trim() || !ingredients.trim() || !steps.trim()) {
       Alert.alert('欄位未填完', '請填寫菜名、食材與烹調步驟（* 為必填）。');
       return;
     }
 
+    let savedImagePath: string | null = null;
+    let savedVideoPath: string | null = null;
     try {
       createTable();
 
       const minutes = parseInt(cookTime.replace(/\D/g, ''), 10) || 0;
-      const combinedNotes = [
-        `【食材】\n${ingredients.trim()}`,
-        `【烹調步驟】\n${steps.trim()}`,
-        notes.trim() ? `【個人備註】\n${notes.trim()}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n\n');
+      if (imageUri) {
+        savedImagePath = await copyMediaPermanently(imageUri, 'photo');
+      }
+      if (videoUri) {
+        savedVideoPath = await copyMediaPermanently(videoUri, 'video');
+      }
 
       const result = addRecipe({
         title: title.trim(),
-        image_path: imageUri,
-        video_path: videoUri,
+        image_path: savedImagePath,
+        video_path: savedVideoPath,
         cook_time_min: minutes,
         status,
-        notes: combinedNotes,
+        ingredients: ingredients.trim(),
+        steps: steps.trim(),
+        personal_notes: personalNotes.trim(),
         tags: selectedTags,
       });
 
       console.log('addRecipe result:', result);
-
-      Alert.alert('已儲存', `已將「${title.trim()}」存入 SQLite！`, [
-        { text: '確定', onPress: () => router.back() },
-      ]);
     } catch (e) {
+      for (const uri of [savedImagePath, savedVideoPath]) {
+        if (uri) {
+          try {
+            deleteMediaPermanently(uri);
+          } catch (cleanupError) {
+            console.error('Cleanup failed recipe media error:', cleanupError);
+          }
+        }
+      }
       console.error('addRecipe error:', e);
       Alert.alert('儲存失敗', String(e));
+      return;
     }
+
+    Alert.alert('已儲存', `已將「${title.trim()}」存入 SQLite！`, [
+      { text: '確定', onPress: () => router.back() },
+    ]);
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      <Stack.Screen options={{ title: '新增食譜' }} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -265,8 +251,8 @@ export default function RecipeAdd() {
           style={[styles.input, styles.textArea]}
           placeholder="心得、秘訣、下次要改進的地方"
           placeholderTextColor="#9B8F82"
-          value={notes}
-          onChangeText={setNotes}
+          value={personalNotes}
+          onChangeText={setPersonalNotes}
           multiline
           textAlignVertical="top"
         />

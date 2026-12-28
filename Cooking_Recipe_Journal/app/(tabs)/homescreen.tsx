@@ -34,10 +34,15 @@ export default function HomeScreen() {
   }, [status]);
 
   const filteredRecipes = recipes.filter((item) => {
+    const searchTerm = keyword.trim().toLowerCase();
     const matchKeyword =
-      keyword.trim() === '' ||
-      item.title.toLowerCase().includes(keyword.trim().toLowerCase()) ||
-      item.notes.toLowerCase().includes(keyword.trim().toLowerCase());
+      searchTerm === '' ||
+      [
+        item.title,
+        item.ingredients,
+        item.steps,
+        item.personal_notes,
+      ].some((field) => field.toLowerCase().includes(searchTerm));
 
     const matchTag =
       selectedTag === '全部' || item.tags.includes(selectedTag);

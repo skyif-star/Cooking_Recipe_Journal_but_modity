@@ -19,13 +19,6 @@ const MENU_ITEMS = [
     subtitle: '管理標籤',
     route: '/screens/EditTypes' as const,
   },
-  {
-    key: 'about',
-    icon: 'ℹ️',
-    title: '關於',
-    subtitle: '美食烹飪食譜記錄本',
-    route: '/screens/data' as const,
-  },
     {
     key: 'notes',
     icon: '📝',

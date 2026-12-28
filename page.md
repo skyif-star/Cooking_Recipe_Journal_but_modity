@@ -14,7 +14,7 @@ flowchart TD
     STATE["stateDetail.tsx<br/>3 張統計卡: 全部 / 待嘗試 / 已嘗試"]
     ADD["recipeAdd.tsx<br/>新增 / 編輯食譜頁"]
     TYPES["EditTypes.tsx<br/>標籤管理頁"]
-    DATA["data.tsx<br/>關於 / 資料說頁"]明
+    DATA["data.tsx<br/>關於 / 資料說頁"]
 
     HOME <-->|底部 Tab 切換| MORE
 

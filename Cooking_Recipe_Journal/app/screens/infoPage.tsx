@@ -10,49 +10,36 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { File } from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
 import ImageView from 'react-native-image-viewing';
 import {
   createTable,
   deleteRecipeById,
   getAllRecipes,
+  getAllTags,
   updateRecipeStatus,
   updateRecipe,
 } from '@/app/db/recipes';
+import {
+  copyMediaPermanently,
+  deleteMediaPermanently,
+} from '@/utils/media';
 
-type ParsedSections = {
-  ingredients: string;
-  steps: string;
-  personalNotes: string;
-};
-
-const parseCombinedNotes = (raw: string): ParsedSections => {
-  const text = raw.trim();
-  if (!text) {
-    return { ingredients: '', steps: '', personalNotes: '' };
+const deleteUnreferencedMedia = (uris: (string | null)[]) => {
+  const referencedUris = new Set<string>();
+  for (const recipe of getAllRecipes()) {
+    if (recipe.image_path) referencedUris.add(recipe.image_path);
+    if (recipe.video_path) referencedUris.add(recipe.video_path);
   }
 
-  const hasMarkers =
-    text.includes('【食材】') ||
-    text.includes('【烹調步驟】') ||
-    text.includes('【個人備註】');
-
-  if (!hasMarkers) {
-    return { ingredients: '', steps: '', personalNotes: text };
+  const uniqueUris = new Set(uris.filter((uri): uri is string => uri !== null));
+  for (const uri of uniqueUris) {
+    if (!referencedUris.has(uri)) {
+      deleteMediaPermanently(uri);
+    }
   }
-
-  const extract = (label: string) => {
-    const regex = new RegExp(`【${label}】\\s*([\\s\\S]*?)(?=\\n*【|$)`);
-    const match = text.match(regex);
-    return match ? match[1].trim() : '';
-  };
-
-  return {
-    ingredients: extract('食材'),
-    steps: extract('烹調步驟'),
-    personalNotes: extract('個人備註'),
-  };
 };
 
 const FALLBACK_LABELS: Record<string, string> = {
@@ -61,7 +48,9 @@ const FALLBACK_LABELS: Record<string, string> = {
   cook_time_min: '烹調時長',
   status: '狀態',
   tags: '標籤',
-  notes: '備註',
+  ingredients: '食材',
+  steps: '烹調步驟',
+  personal_notes: '個人備註',
   created_at: '建立時間',
   updated_at: '更新時間',
 };
@@ -90,10 +79,13 @@ export default function InfoPage() {
     item
   );
   const [zoomVisible, setZoomVisible] = useState(false);
+  const [allTags, setAllTags] = useState<string[]>([]);
 
   // 原地編輯狀態
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
+  const [editImageUri, setEditImageUri] = useState<string | null>(null);
+  const [editTags, setEditTags] = useState<string[]>([]);
   const [editCookTime, setEditCookTime] = useState('');
   const [editIngredients, setEditIngredients] = useState('');
   const [editSteps, setEditSteps] = useState('');
@@ -102,6 +94,12 @@ export default function InfoPage() {
   const itemId = item?.id;
   const imagePath =
     item && typeof item.image_path === 'string' ? item.image_path : null;
+  const title =
+    typeof latestItem?.title === 'string'
+      ? latestItem.title
+      : typeof item?.title === 'string'
+        ? item.title
+        : '詳細資料';
 
   useEffect(() => {
     if (!item) {
@@ -111,6 +109,7 @@ export default function InfoPage() {
 
     try {
       createTable();
+      setAllTags(getAllTags());
       let dbImageUri = imagePath;
 
       if (itemId !== undefined && itemId !== null) {
@@ -138,6 +137,7 @@ export default function InfoPage() {
   if (!item) {
     return (
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+        <Stack.Screen options={{ title }} />
         <View style={styles.emptyWrap}>
           <Text style={styles.emptyText}>沒有收到任何資料。</Text>
           <Pressable style={styles.bottomBtn} onPress={() => router.back()}>
@@ -152,9 +152,9 @@ export default function InfoPage() {
   const isRecipe =
     'cook_time_min' in displayItem ||
     'status' in displayItem ||
-    'notes' in displayItem;
-  const title =
-    typeof displayItem.title === 'string' ? displayItem.title : '詳細資料';
+    'ingredients' in displayItem ||
+    'steps' in displayItem ||
+    'personal_notes' in displayItem;
   const tags = Array.isArray(displayItem.tags)
     ? displayItem.tags.map(String)
     : [];
@@ -162,9 +162,17 @@ export default function InfoPage() {
     typeof displayItem.cook_time_min === 'number'
       ? displayItem.cook_time_min
       : null;
-  const notesRaw =
-    typeof displayItem.notes === 'string' ? displayItem.notes : '';
-  const sections = parseCombinedNotes(notesRaw);
+  const ingredients =
+    typeof displayItem.ingredients === 'string' ? displayItem.ingredients : '';
+  const steps = typeof displayItem.steps === 'string' ? displayItem.steps : '';
+  const personalNotes =
+    typeof displayItem.personal_notes === 'string'
+      ? displayItem.personal_notes
+      : '';
+  const editableTags = [...new Set([...allTags, ...tags])];
+  const displayImageUri = isEditing
+    ? editImageUri ?? resolvedImageUri
+    : resolvedImageUri;
 
   const fallbackEntries = Object.entries(displayItem).filter(
     ([key]) => !['title', 'image_path', 'video_path', 'tags'].includes(key)
@@ -189,18 +197,66 @@ export default function InfoPage() {
 
   const handleStartEdit = () => {
     setEditTitle(title);
+    setEditImageUri(null);
+    setEditTags(tags);
     setEditCookTime(cookTimeMin !== null ? String(cookTimeMin) : '');
-    setEditIngredients(sections.ingredients);
-    setEditSteps(sections.steps);
-    setEditPersonalNotes(sections.personalNotes);
+    setEditIngredients(ingredients);
+    setEditSteps(steps);
+    setEditPersonalNotes(personalNotes);
     setIsEditing(true);
+  };
+
+  const toggleEditTag = (tag: string) => {
+    setEditTags((current) =>
+      current.includes(tag)
+        ? current.filter((value) => value !== tag)
+        : [...current, tag]
+    );
+  };
+
+  const choosePhoto = async (source: 'camera' | 'library') => {
+    try {
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert('需要權限', '請允許相機權限才能拍照。');
+          return;
+        }
+      }
+
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({
+              mediaTypes: ['images'],
+              quality: 0.8,
+            })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              quality: 0.8,
+            });
+
+      if (!result.canceled && result.assets[0]) {
+        setEditImageUri(result.assets[0].uri);
+      }
+    } catch (e) {
+      console.error('Choose recipe photo error:', e);
+      Alert.alert('選擇照片失敗', String(e));
+    }
+  };
+
+  const openPhotoSource = () => {
+    Alert.alert('更換食譜照片', '請選擇照片來源', [
+      { text: '拍照', onPress: () => choosePhoto('camera') },
+      { text: '從相簿選擇', onPress: () => choosePhoto('library') },
+      { text: '取消', style: 'cancel' },
+    ]);
   };
 
   const handleCancelEdit = () => {
     setIsEditing(false);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     const trimmedTitle = editTitle.trim();
     if (!trimmedTitle) {
       Alert.alert('請輸入標題', '食譜標題不能留空。');
@@ -215,30 +271,70 @@ export default function InfoPage() {
       return;
     }
 
-    const combinedNotes = [
-      editIngredients.trim() ? `【食材】\n${editIngredients.trim()}` : '',
-      editSteps.trim() ? `【烹調步驟】\n${editSteps.trim()}` : '',
-      editPersonalNotes.trim()
-        ? `【個人備註】\n${editPersonalNotes.trim()}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    if (itemId === undefined || itemId === null) {
+      Alert.alert('無法更新', '這筆資料缺少編號（id）。');
+      return;
+    }
 
-    createTable();
-    updateRecipe(Number(itemId), {
-      title: trimmedTitle,
-      cook_time_min: parsedTime,
-      notes: combinedNotes,
-    });
+    let copiedImagePath: string | null = null;
+    try {
+      const oldImagePath =
+        typeof displayItem.image_path === 'string'
+          ? displayItem.image_path
+          : null;
+      const imagePath = editImageUri
+        ? (copiedImagePath = await copyMediaPermanently(
+            editImageUri,
+            'photo'
+          ))
+        : oldImagePath;
 
-    setLatestItem({
-      ...displayItem,
-      title: trimmedTitle,
-      cook_time_min: parsedTime,
-      notes: combinedNotes,
-    });
-    setIsEditing(false);
+      createTable();
+      updateRecipe(Number(itemId), {
+        title: trimmedTitle,
+        image_path: imagePath,
+        cook_time_min: parsedTime,
+        tags: editTags,
+        ingredients: editIngredients.trim(),
+        steps: editSteps.trim(),
+        personal_notes: editPersonalNotes.trim(),
+      });
+
+      setLatestItem({
+        ...displayItem,
+        title: trimmedTitle,
+        image_path: imagePath,
+        cook_time_min: parsedTime,
+        tags: editTags,
+        ingredients: editIngredients.trim(),
+        steps: editSteps.trim(),
+        personal_notes: editPersonalNotes.trim(),
+      });
+      if (editImageUri) {
+        setResolvedImageUri(imagePath);
+      }
+      setEditImageUri(null);
+      setIsEditing(false);
+
+      if (oldImagePath && oldImagePath !== imagePath) {
+        try {
+          deleteUnreferencedMedia([oldImagePath]);
+        } catch (e) {
+          console.error('Delete replaced recipe photo error:', e);
+          Alert.alert('食譜已更新，但舊照片未能清理', String(e));
+        }
+      }
+    } catch (e) {
+      if (copiedImagePath) {
+        try {
+          deleteMediaPermanently(copiedImagePath);
+        } catch (cleanupError) {
+          console.error('Cleanup failed photo copy error:', cleanupError);
+        }
+      }
+      console.error('Update recipe error:', e);
+      Alert.alert('儲存失敗', String(e));
+    }
   };
 
   const handleDelete = () => {
@@ -261,7 +357,15 @@ export default function InfoPage() {
           onPress: () => {
             try {
               createTable();
+              const mediaPaths = [displayItem.image_path, displayItem.video_path]
+                .filter((path): path is string => typeof path === 'string');
               deleteRecipeById(Number(itemId));
+              try {
+                deleteUnreferencedMedia(mediaPaths);
+              } catch (e) {
+                console.error('Delete recipe media error:', e);
+                Alert.alert('食譜已刪除，但部分媒體檔案未能清理', String(e));
+              }
               console.log('Deleted recipe id:', Number(itemId));
               router.back();
             } catch (e) {
@@ -278,6 +382,7 @@ export default function InfoPage() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <Stack.Screen options={{ title }} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -286,12 +391,12 @@ export default function InfoPage() {
         {/* 頂部照片 / Placeholder（可點擊放大） */}
         <Pressable
           style={styles.heroBox}
-          disabled={!resolvedImageUri}
+          disabled={!displayImageUri}
           onPress={() => setZoomVisible(true)}
         >
-          {resolvedImageUri ? (
+          {displayImageUri ? (
             <Image
-              source={{ uri: resolvedImageUri }}
+              source={{ uri: displayImageUri }}
               style={styles.heroImage}
               resizeMode="cover"
             />
@@ -299,6 +404,13 @@ export default function InfoPage() {
             <Text style={styles.heroEmoji}>🍳</Text>
           )}
         </Pressable>
+        {isEditing && (
+          <Pressable style={styles.changePhotoBtn} onPress={openPhotoSource}>
+            <Text style={styles.changePhotoText}>
+              {displayImageUri ? '更換照片' : '新增照片'}
+            </Text>
+          </Pressable>
+        )}
 
         {/* 標題 */}
         {isEditing ? (
@@ -313,13 +425,37 @@ export default function InfoPage() {
         )}
 
         {/* 綠色標籤列 */}
-        {tags.length > 0 && (
+        {isEditing && <Text style={styles.editTagsLabel}>標籤（多選）</Text>}
+        {(isEditing || tags.length > 0) && (
           <View style={styles.tagRow}>
-            {tags.map((tag) => (
-              <Text key={tag} style={styles.tagBadge}>
-                {tag}
-              </Text>
-            ))}
+            {(isEditing ? editableTags : tags).map((tag) =>
+              isEditing ? (
+                <Pressable
+                  key={tag}
+                  style={[
+                    styles.editTagChip,
+                    editTags.includes(tag) && styles.editTagChipSelected,
+                  ]}
+                  onPress={() => toggleEditTag(tag)}
+                >
+                  <Text
+                    style={[
+                      styles.editTagText,
+                      editTags.includes(tag) && styles.editTagTextSelected,
+                    ]}
+                  >
+                    {tag}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text key={tag} style={styles.tagBadge}>
+                  {tag}
+                </Text>
+              )
+            )}
+            {isEditing && editableTags.length === 0 && (
+              <Text style={styles.emptyTagsText}>目前沒有可選標籤</Text>
+            )}
           </View>
         )}
 
@@ -401,9 +537,7 @@ export default function InfoPage() {
                 />
               ) : (
                 <Text style={styles.cardBody}>
-                  {sections.ingredients !== ''
-                    ? sections.ingredients
-                    : '（未填寫）'}
+                  {ingredients !== '' ? ingredients : '（未填寫）'}
                 </Text>
               )}
             </View>
@@ -426,7 +560,7 @@ export default function InfoPage() {
                 />
               ) : (
                 <Text style={styles.cardBody}>
-                  {sections.steps !== '' ? sections.steps : '（未填寫）'}
+                  {steps !== '' ? steps : '（未填寫）'}
                 </Text>
               )}
             </View>
@@ -449,9 +583,7 @@ export default function InfoPage() {
                 />
               ) : (
                 <Text style={styles.cardBody}>
-                  {sections.personalNotes !== ''
-                    ? sections.personalNotes
-                    : '（未填寫）'}
+                  {personalNotes !== '' ? personalNotes : '（未填寫）'}
                 </Text>
               )}
             </View>
@@ -497,7 +629,7 @@ export default function InfoPage() {
       </ScrollView>
 
       <ImageView
-        images={resolvedImageUri ? [{ uri: resolvedImageUri }] : []}
+        images={displayImageUri ? [{ uri: displayImageUri }] : []}
         imageIndex={0}
         visible={zoomVisible}
         onRequestClose={() => setZoomVisible(false)}
@@ -530,6 +662,18 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  changePhotoBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#F4B88A',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  changePhotoText: {
+    color: '#3D3226',
+    fontSize: 14,
+    fontWeight: '700',
+  },
   heroEmoji: {
     fontSize: 64,
   },
@@ -544,6 +688,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
+  editTagsLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#5C5044',
+  },
   tagBadge: {
     backgroundColor: '#E8F3E8',
     color: '#3B6E47',
@@ -552,6 +701,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
+  },
+  editTagChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D6CBBF',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  editTagChipSelected: {
+    backgroundColor: '#E8F3E8',
+    borderColor: '#3B6E47',
+  },
+  editTagText: {
+    color: '#5C5044',
+    fontSize: 13,
+  },
+  editTagTextSelected: {
+    color: '#3B6E47',
+    fontWeight: '700',
+  },
+  emptyTagsText: {
+    color: '#8E8377',
+    fontSize: 13,
   },
   statusRow: {
     flexDirection: 'row',

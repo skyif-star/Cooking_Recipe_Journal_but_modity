@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {View,Text,FlatList,Pressable,StyleSheet,} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { createTable, getAllRecipes, type Recipe } from '@/app/db/recipes';
 
 export default function NoteScreen() {
@@ -12,12 +12,15 @@ export default function NoteScreen() {
     useCallback(() => {
       createTable();
       const all = getAllRecipes();
-      setNotesList(all.filter((r) => r.notes && r.notes.trim() !== ''));
+      setNotesList(
+        all.filter((recipe) => recipe.personal_notes.trim() !== '')
+      );
     }, [])
   );
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
+      <Stack.Screen options={{ title: '我的備註' }} />
       <View style={styles.header}>
         <Text style={styles.pageTitle}>我的備註</Text>
         <Pressable onPress={() => router.back()}>
@@ -44,7 +47,7 @@ export default function NoteScreen() {
                 {item.status === 'tried' ? '已嘗試' : '待嘗試'}
               </Text>
             </View>
-            <Text style={styles.noteText}>{item.notes}</Text>
+            <Text style={styles.noteText}>{item.personal_notes}</Text>
           </Pressable>
         )}
       />
