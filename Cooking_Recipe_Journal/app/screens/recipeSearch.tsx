@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   tagChipActive: {
-    backgroundColor: '#6E7F5B',
+    backgroundColor: '#8B6A4B',
   },
   tagText: {
     fontSize: 13,
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   statusTabActive: {
-    borderBottomColor: '#6E7F5B',
+    borderBottomColor: '#8B6A4B',
   },
   statusText: {
     fontSize: 14,

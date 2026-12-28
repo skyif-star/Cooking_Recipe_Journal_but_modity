@@ -175,9 +175,9 @@ const styles = StyleSheet.create({
   quickDoneBtn: {
     alignSelf: 'flex-end',
     marginTop: 8,
-    backgroundColor: '#E8F3E8',
+    backgroundColor: '#F1E4D4',
     borderWidth: 1,
-    borderColor: '#3B6E47',
+    borderColor: '#8B6A4B',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   quickDoneText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#3B6E47',
+    color: '#8B6A4B',
   },
   empty: {
     textAlign: 'center',

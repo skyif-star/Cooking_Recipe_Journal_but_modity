@@ -137,7 +137,14 @@ export default function InfoPage() {
   if (!item) {
     return (
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-        <Stack.Screen options={{ title }} />
+        <Stack.Screen
+        options={{
+          title,
+          headerStyle: { backgroundColor: '#8B6A4B' },
+          headerTintColor: '#FFFFFF',
+          headerTitleStyle: { color: '#FFFFFF', fontWeight: '700' },
+        }}
+      />
         <View style={styles.emptyWrap}>
           <Text style={styles.emptyText}>沒有收到任何資料。</Text>
           <Pressable style={styles.bottomBtn} onPress={() => router.back()}>
@@ -382,7 +389,14 @@ export default function InfoPage() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen
+        options={{
+          title,
+          headerStyle: { backgroundColor: '#8B6A4B' },
+          headerTintColor: '#FFFFFF',
+          headerTitleStyle: { color: '#FFFFFF', fontWeight: '700' },
+        }}
+      />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
