@@ -1,0 +1,94 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Heading } from '@/components/ui/heading';
+
+import RecipeSearch, { type RecipeStatus } from '@/app/screens/recipeSearch';
+import RecipeList from '@/app/screens/recipeList';
+import { createTable, getAllRecipes, type Recipe } from '@/app/db/recipes';
+
+export default function HomeScreen() {
+  const { status } = useLocalSearchParams<{ status?: string }>();
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [keyword, setKeyword] = useState('');
+  const [selectedTag, setSelectedTag] = useState('全部');
+  const [selectedStatus, setSelectedStatus] = useState<RecipeStatus>('all');
+
+  const loadRecipes = useCallback(() => {
+    createTable();
+    setRecipes(getAllRecipes());
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadRecipes();
+    }, [loadRecipes])
+  );
+
+  useEffect(() => {
+    if (status === 'all' || status === 'pending' || status === 'tried') {
+      console.log('HomeScreen received status:', status);
+      setSelectedStatus(status);
+    }
+  }, [status]);
+
+  const filteredRecipes = recipes.filter((item) => {
+    const searchTerm = keyword.trim().toLowerCase();
+    const matchKeyword =
+      searchTerm === '' ||
+      [
+        item.title,
+        item.ingredients,
+        item.steps,
+        item.personal_notes,
+      ].some((field) => field.toLowerCase().includes(searchTerm));
+
+    const matchTag =
+      selectedTag === '全部' || item.tags.includes(selectedTag);
+
+    const matchStatus =
+      selectedStatus === 'all' || item.status === selectedStatus;
+
+    return matchKeyword && matchTag && matchStatus;
+  });
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.header}>
+        <Heading size="xl" style={styles.headerTitle}>
+          美食烹飪食譜記錄本
+        </Heading>
+      </View>
+
+      <RecipeSearch
+        keyword={keyword}
+        setKeyword={setKeyword}
+        selectedTag={selectedTag}
+        setSelectedTag={setSelectedTag}
+        selectedStatus={selectedStatus}
+        setSelectedStatus={setSelectedStatus}
+      />
+
+      <RecipeList data={filteredRecipes} onStatusChanged={loadRecipes} />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#F5EFE6',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
+  headerTitle: {
+    color: '#3D3226',
+  },
+});

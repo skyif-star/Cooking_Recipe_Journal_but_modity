@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Heading } from '@/components/ui/heading';
 
 import RecipeSearch, { type RecipeStatus } from '@/app/screens/recipeSearch';
@@ -9,6 +9,7 @@ import RecipeList from '@/app/screens/recipeList';
 import { createTable, getAllRecipes, type Recipe } from '@/app/db/recipes';
 
 export default function HomeScreen() {
+  const router = useRouter();
   const { status } = useLocalSearchParams<{ status?: string }>();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [keyword, setKeyword] = useState('');
@@ -71,6 +72,15 @@ export default function HomeScreen() {
       />
 
       <RecipeList data={filteredRecipes} onStatusChanged={loadRecipes} />
+
+      {/* 左下角圓形新增按鈕 */}
+      <Pressable
+        onPress={() => router.push('/screens/recipeAdd')}
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        accessibilityLabel="新增食譜"
+      >
+        <Text style={styles.fabIcon}>＋</Text>
+      </Pressable>
     </SafeAreaView>
   );
 }
@@ -90,5 +100,31 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: '#3D3226',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 24,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: '#6E7F5B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  fabPressed: {
+    opacity: 0.75,
+  },
+  fabIcon: {
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    textAlign: 'center',
   },
 });
