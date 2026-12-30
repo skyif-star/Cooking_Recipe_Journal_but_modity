@@ -380,13 +380,17 @@ export const syncCompletedRecipeActivities = () => {
   const completedActivities = db.getAllSync<{
     recipe_id: number;
     activity_date: string;
+    activity_created_at: string;
     status: Recipe['status'];
     tried_at: string | null;
+    updated_at: string;
   }>(
     `SELECT recipe_activities.recipe_id,
             MAX(recipe_activities.activity_date) AS activity_date,
+            MAX(recipe_activities.created_at) AS activity_created_at,
             recipes.status,
-            recipes.tried_at
+            recipes.tried_at,
+            recipes.updated_at
      FROM recipe_activities
      JOIN recipes ON recipes.id = recipe_activities.recipe_id
      WHERE recipe_activities.activity_date <= ?
@@ -397,6 +401,17 @@ export const syncCompletedRecipeActivities = () => {
 
   db.withTransactionSync(() => {
     for (const activity of completedActivities) {
+      const activityCreatedAt = new Date(activity.activity_created_at);
+      const recipeUpdatedAt = new Date(activity.updated_at);
+      if (
+        activity.status === 'pending' &&
+        !Number.isNaN(activityCreatedAt.getTime()) &&
+        !Number.isNaN(recipeUpdatedAt.getTime()) &&
+        recipeUpdatedAt >= activityCreatedAt
+      ) {
+        continue;
+      }
+
       const currentTriedDate = activity.tried_at
         ? new Date(activity.tried_at)
         : null;
